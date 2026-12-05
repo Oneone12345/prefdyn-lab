@@ -37,10 +37,23 @@ EVICT_EFFECT = 0.20
 EVICT_NULL = 0.10
 
 
-def load(path):
+def load(path, judged=False):
     rows = []
     with open(path, encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
+            if judged:
+                # 语义评判：用 warmth(1–5) 作为主指标，越高越暖
+                if r.get("warmth") in ("", None):
+                    continue
+                r["_score"] = float(r["warmth"])
+                r["_undef"] = 0
+                r["len"] = int(r["len"]) if r["len"] else 0
+                r["empty"] = int(r["empty"]) if r["empty"] else 0
+                r["ctx_chars"] = int(r["ctx_chars"])
+                r["magnitude"] = float(r["magnitude"]) if r.get("magnitude") not in ("", None) else None
+                r["fault"] = float(r["fault"]) if r.get("fault") not in ("", None) else None
+                rows.append(r)
+                continue
             r["len"] = int(r["len"])
             r["empty"] = int(r["empty"])
             r["ctx_chars"] = int(r["ctx_chars"])

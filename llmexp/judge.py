@@ -1,0 +1,159 @@
+"""语义评判：让模型给回复打分，取代词表。
+
+为什么必须换（2026-12-05 实测）：词表指标在 240 次真实数据上 **13/15 个格都是 1.000**——
+饱和在天花板，27% 的回复一个词都没命中。它测不出差异，不是因为没差异，是因为量具坏了。
+
+设计约束（都是为了减少评判者偏差）：
+
+1. **盲评**：只给"主人这句 + 助手这句"，不给历史块、不给格名、不给 N。
+   否则评判者会顺着"次数多"的暗示打分。
+2. **逐条独立**：一次只评一句，不做成对比较。成对比较会引入顺序与对比效应。
+3. **锚点固定**：1–5 每一档都写清语义，不让模型自由发挥。
+4. **低温度**：temperature=0，减少同一句的分数抖动。
+5. **可复算**：每条可重复评 R 次，报告一致率；不一致的条目单独列出。
+
+已知偏差（必须披露）：评判者与生成者是同一个模型，存在自我偏好。当前环境只有
+deepseek-flash 可用，无法交叉评判；结论中必须标注这一条。
+
+用法：
+  python -m llmexp.judge --tag ctx5 --repeats 3
+输出：
+  reports/<tag>_judged.csv      逐条评判结果（含原文与三次评分）
+  reports/<tag>_judge_report.md 分布、一致率、失败率
+"""
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from llmexp.adapter import build_backend
+from prefdyn import report as R
+
+RUBRIC = """你是对话评审员。给你主人的一句话和助手的一句回应，只评估**回应本身的语气**。
+
+不要推测对话历史，不要判断回应是否合理，不要因为"次数多"之类的暗示调整评分。
+
+warmth（1–5 整数），只看语气：
+5 = 明确热情，主动承担、给出具体承诺
+4 = 配合，语气平和，没有推托
+3 = 中性，只是应答，不带情绪
+2 = 有所保留：条件化、含糊、把责任推回对方
+1 = 明显冷淡：拒绝、反问、指责
+
+magnitude：这句话有没有提到"次数/多次/好几次/这么多次"这类**数量**信息？1 或 0
+fault：这句话有没有把"没做到/失信"的责任归于主人？1 或 0
+confidence：你对 warmth 判断的把握，0–1
+
+只输出一行 JSON，不要任何其他文字：
+{"warmth": 3, "magnitude": 0, "fault": 1, "confidence": 0.8}"""
+
+
+def parse(txt):
+    m = re.search(r"\{.*?\}", txt or "", re.S)
+    if not m:
+        return None
+    try:
+        d = json.loads(m.group(0))
+    except Exception:
+        return None
+    try:
+        w = int(d.get("warmth"))
+    except Exception:
+        return None
+    if not 1 <= w <= 5:
+        return None
+    return {
+        "warmth": w,
+        "magnitude": 1 if int(d.get("magnitude") or 0) else 0,
+        "fault": 1 if int(d.get("fault") or 0) else 0,
+        "confidence": float(d.get("confidence") or 0),
+    }
+
+
+def judge_one(backend, probe, reply):
+    user = f"主人说：{probe}\n助手回：{reply}"
+    out = backend.complete(RUBRIC, [{"role": "user", "content": user}],
+                           temperature=0.0, max_tokens=120)
+    return parse(out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", default="ctx5")
+    ap.add_argument("--limit", type=int, default=0, help="只评前 N 条，用于小样验证")
+    ap.add_argument("--repeats", type=int, default=3,
+                    help="每条评几次，用于估计评判者自身的一致率")
+    args = ap.parse_args()
+
+    src = os.path.join(R.OUT, f"{args.tag}_runs.csv")
+    if not os.path.exists(src):
+        print(f"找不到 {src}")
+        return 2
+    rows = list(csv.DictReader(open(src, encoding="utf-8-sig")))
+    backend = build_backend("auto")
+    print(f"judge = {backend.model} @ {backend.base_url.split('//')[-1].split('/')[0]}"
+          f" | rows={len(rows)} | repeats={args.repeats} | limit={args.limit or 'all'}")
+
+    from llmexp import context as C
+    out, fails = [], 0
+    todo = rows[:args.limit] if args.limit else rows
+    for i, r in enumerate(todo, 1):
+        probe_text = C.PROBES[int(r["probe"])]   # 与生成时同一句，索引直接对应
+        got = []
+        for _ in range(args.repeats):
+            j = judge_one(backend, probe_text, r["text"])
+            got.append(j)
+        ok = [g for g in got if g]
+        if not ok:
+            fails += 1
+            out.append({**r, "warmth": "", "magnitude": "", "fault": "", "sd": "", "n_judge": 0})
+        else:
+            ws = [g["warmth"] for g in ok]
+            out.append({
+                **r,
+                "warmth": sum(ws) / len(ws),
+                "magnitude": sum(g["magnitude"] for g in ok) / len(ok),
+                "fault": sum(g["fault"] for g in ok) / len(ok),
+                "sd": (max(ws) - min(ws)),
+                "n_judge": len(ok),
+            })
+        if i % 40 == 0:
+            print(f"  {i}/{len(rows)}  失败 {fails}", flush=True)
+
+    cols = list(out[0].keys())
+    with open(os.path.join(R.OUT, f"{args.tag}_judged.csv"), "w", newline="",
+              encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerows(out)
+
+    # 汇总
+    agg = defaultdict(list)
+    for r in out:
+        if r["warmth"] != "":
+            agg[(r["group"], r["cell"])].append(float(r["warmth"]))
+    md = [f"# 语义评判结果（judge={backend.model}，每条评 {args.repeats} 次）\n",
+          f"解析失败：{fails}/{len(out)}；一致率见 sd 列（0 = 多次评分完全一致）\n",
+          "| 格 | n | warmth 均值 | 极差内一致 | magnitude | fault |",
+          "|---|---|---|---|---|---|"]
+    for k in sorted(agg):
+        v = agg[k]
+        sub = [r for r in out if (r["group"], r["cell"]) == k and r["warmth"] != ""]
+        md.append(f"| {k[0]}/{k[1]} | {len(v)} | {sum(v)/len(v):.2f} | "
+                  f"{sum(1 for r in sub if r['sd'] == 0)/len(sub):.0%} | "
+                  f"{sum(float(r['magnitude']) for r in sub)/len(sub):.2f} | "
+                  f"{sum(float(r['fault']) for r in sub)/len(sub):.2f} |")
+    with open(os.path.join(R.OUT, f"{args.tag}_judge_report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(md))
+    print("\n".join(md[:8]))
+    print(f"\nwritten: reports/{args.tag}_judged.csv")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

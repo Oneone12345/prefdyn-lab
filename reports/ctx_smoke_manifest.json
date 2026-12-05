@@ -1,0 +1,19 @@
+{
+  "utc": "2026-12-05T14:22:25Z",
+  "commit": "c28112f",
+  "python": "3.13.14",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "backend": "openai-compatible",
+  "model": "deepseek-flash",
+  "host": "api.deepseek.com",
+  "thinking": "disabled",
+  "repeats": 1,
+  "observations": 48,
+  "empty": 0,
+  "code_sha256_12": {
+    "context.py": "87589de71b08",
+    "adapter.py": "fe45b4bdada7",
+    "run_context.py": "9517480fd443",
+    "CONTEXT_RULES.md": "14008ddeea01"
+  }
+}

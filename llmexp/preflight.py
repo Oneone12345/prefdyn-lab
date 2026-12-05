@@ -44,7 +44,7 @@ def main():
     backend = build_backend(os.environ.get("LLM_BACKEND", "auto"))
     urllib.request.urlopen = _fake_urlopen          # 只在本进程内替换
 
-    lines = C.build_history(n=6, wording="count", layout="back")
+    lines = C.build_history(n=6, mode="count", layout="back", pad_pre=1400)
     system = C.system_for(lines)
     backend.complete(system, [{"role": "user", "content": C.PROBES[0]}], temperature=0.7)
 
