@@ -1,5 +1,24 @@
 # prefdyn-lab
 
+## Read this first
+
+`docs/FINAL_KIT_AND_LESSONS.zh.md` is the deliverable: a minimal reproducible
+measurement kit, three classes of measurement illusion with the five instances
+that produced them, and the one direction that is still unoccupied.
+
+Short version of the results: memory helps decisively (synthesis 0/20 -> 19/20);
+text, structured and self-written memory are indistinguishable while structured
+costs 2.3x the tokens; 1107 characters do not decay against a 67-character note;
+and every "which encoding is better" difference we measured turned out to be the
+instrument.
+
+The question as originally posed -- whether an agent can use relationship
+information persistently and accurately across sessions -- is already answered in
+the literature, in the negative: self-rewritten memory degrades badly over rounds
+(100% -> 52.6% on ARC-AGI after ten rewrites, arXiv:2605.12978). Do not re-derive
+it.
+
+
 [![DOI](https://zenodo.org/badge/1484570909.svg)](https://doi.org/10.5281/zenodo.24860432)
 [![reproduce](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml)
 
