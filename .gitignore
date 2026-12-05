@@ -18,3 +18,4 @@ reports/llm_local_*
 # 本地凭据，永不入库
 llmexp/local.json
 llmexp/key.txt
+llmexp/key_*.txt
