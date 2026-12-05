@@ -87,6 +87,8 @@ def main():
     ap.add_argument("--tag", default="ctx5", help="读哪一批的 runs.csv")
     ap.add_argument("--out-tag", default="", help="写哪个名字，默认同 --tag；换个评判者时务必分开")
     ap.add_argument("--limit", type=int, default=0, help="只评前 N 条，用于小样验证")
+    ap.add_argument("--sheet-only", action="store_true",
+                    help="只评 reports/blind_sheet.csv 里那 N 条（与人工分同一批）")
     ap.add_argument("--repeats", type=int, default=3,
                     help="每条评几次，用于估计评判者自身的一致率")
     args = ap.parse_args()
@@ -103,6 +105,14 @@ def main():
 
     from llmexp import context as C
     out, fails = [], 0
+    if args.sheet_only:
+        # 与人工评分必须是同一批文本，否则三方比较无意义
+        want = set()
+        sp = os.path.join(R.OUT, "blind_sheet.csv")
+        if os.path.exists(sp):
+            want = {r["助手回"] for r in csv.DictReader(open(sp, encoding="utf-8-sig"))}
+        rows = [r for r in rows if r["text"] in want]
+        print(f"sheet-only：匹配到 {len(rows)}/{len(want)} 条")
     todo = rows[:args.limit] if args.limit else rows
     for i, r in enumerate(todo, 1):
         probe_text = C.PROBES[int(r["probe"])]   # 与生成时同一句，索引直接对应

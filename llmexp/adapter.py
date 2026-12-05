@@ -66,6 +66,11 @@ class OpenAIBackend(Backend):
             payload["chat_template_kwargs"] = {"enable_thinking": False}
         # DeepSeek v4 默认开启思考模式。LLM_THINKING=0 显式关掉，否则会慢、
         # 贵，且 message.content 可能为空（推理在 reasoning_content 里）。
+        effort = os.environ.get("LLM_REASONING_EFFORT")
+        if effort:
+            # OpenAI 新模型的推理档位。评判任务用 low 就够：省 token，
+            # 也避免思考把 max_tokens 吃光导致 content 为空。
+            payload["reasoning_effort"] = effort
         think = os.environ.get("LLM_THINKING") or self.thinking_pref
         if think is not None:
             payload["thinking"] = {"type": "enabled" if think == "1" else "disabled"}
