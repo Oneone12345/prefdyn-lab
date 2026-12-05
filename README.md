@@ -1,225 +1,180 @@
 # prefdyn-lab
 
-## Read this first
-
-`docs/FINAL_KIT_AND_LESSONS.zh.md` is the deliverable: a minimal reproducible
-measurement kit, three classes of measurement illusion with the five instances
-that produced them, and the one direction that is still unoccupied.
-
-Short version of the results: memory helps decisively (synthesis 0/20 -> 19/20);
-text, structured and self-written memory are indistinguishable while structured
-costs 2.3x the tokens; 1107 characters do not decay against a 67-character note;
-and every "which encoding is better" difference we measured turned out to be the
-instrument.
-
-The question as originally posed -- whether an agent can use relationship
-information persistently and accurately across sessions -- is already answered in
-the literature, in the negative: self-rewritten memory degrades badly over rounds
-(100% -> 52.6% on ARC-AGI after ten rewrites, arXiv:2605.12978). Do not re-derive
-it.
-
-
 [![DOI](https://zenodo.org/badge/1484570909.svg)](https://doi.org/10.5281/zenodo.24860432)
 [![reproduce](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml)
 
-> A minimal, dependency-free testbed for measuring **whether an agent's memory architecture
-> can represent a relationship at all** — and a report on why, for mainstream
-> retrieval-based memory, the answer is structurally *no*.
+> 一个零依赖的测试台，用来测量 **agent 的记忆能不能承载"关系"**。
+> 分两阶段：机制层诊断（T1–T5，可完全复现）+ 真实模型行为实验（约 3,000 次调用）。
+> **主假设在真实模型上被证伪了**——这条本身就是主要产出之一。
 
-[中文说明](README.zh.md) · [Full report (zh)](docs/report.zh.md)
+[中文说明](README.zh.md) · **[交付文档](docs/FINAL_KIT_AND_LESSONS.zh.md)** · [文档地图](docs/INDEX.zh.md)
 
 ---
 
-## The claim in one line
+## 状态一览（先看这张表，避免读到过期内容）
 
-Retrieval-based agent memory stores a **set**. A relationship is a **vector**.
-A set can answer *"what should I recall"*. It cannot answer *"how much has this changed me"*.
-Four consequences follow structurally, and this repo measures all four.
-
-## What this repo measures
-
-Five diagnostic tests, all **objective and automatable** — no human ratings, no LLM-as-judge.
-
-| Test | Question | Retrieval baseline | Dynamics model |
+| 阶段 | 内容 | 状态 | 结论 |
 |---|---|---|---|
-| **T1** dose | Does the N-th identical event still matter? | **saturates exactly at N = k** | marginal effect stays > 0 |
-| **T2** path | Does the order of events matter? | **0.000000** (0.121 under `GA_SHIPPED`) | 0.074 |
-| **T3** recovery | Does a heavier injury take longer to heal? | half-life constant (33.27 h) | 6.08 h → 23.36 h |
-| **T4** repair | Does "we made up" undo anything? | **benefit ≡ 0**; the note only occupies a slot | permanent reduction in damage |
-| **T5** generalization | Does harm on one axis spill onto neighbours with a gradient? | slope 0 (nothing retrieved) | slope **−0.56** |
+| **P0 机制层** | T1–T5 五项诊断，纯函数实现 | ✅ 完成、可复现 | 检索式记忆存"集合"，不能表示"向量"；三项零值有严格条件 |
+| **P1 真实模型** | 上下文剂量实验，约 240 + 720 次调用 | ✅ 已跑，**主假设被证伪** | 语气从不变化；变化的是"归责" |
+| **P2 记忆条件** | 无/文本/结构化/自产 × 5 会话 | ✅ 已跑，约 600 次 | 记忆决定性有用；三种编码无差 |
+| **P3 硬题** | 否定/冲突/合成 + 长历史 | ✅ 已跑，约 360 次 | 天花板靠换任务才破；编码差异是量具假象 |
+| **P4 文献核对** | 与已有工作逐条对照 | ✅ 完成 | 原问题已被文献回答（负向），不应重做 |
 
-### The three zeros
+**总计约 3,000 次模型调用。所有结论带模型名与日期，见各文档。**
 
-```
-T1  marginal effect at N = k+1 :  0.000000   (homogeneous events only)
-T2  terminal difference A vs B :  0.000000   (unconditional)
-T5  cross-axis slope           :  0.000000   (retrieval; conditional on topic separation)
-```
+---
 
-T2 is unconditional: a retrieval function's domain is (current set, query) — the write order is
-not in it, so any two paths with equal terminal sets must give equal output.
-
-The other two carry conditions, and the conditions are load-bearing:
-
-- **T1's exact zero holds only when events are homogeneous.** With identical text *and* identical
-  importance, the top‑k set stops changing at N = k. Add realistic importance jitter and the
-  saturation point moves to ≈24, marginal effects become small but **non-zero** (≈3.9e‑3 vs
-  ≈1.6e‑1 before), and R drifts 0.7768 → 0.7934 over 32 further events. Correct statement:
-  *marginal effect drops about two orders of magnitude beyond k, but is not zero unless
-  events are identical.*
-- **T5's slope depends on the perfect topic classifier** assumed in the baselines. Give the
-  baseline a realistic relevance signal and off-topic records can leak into the top‑k, which
-  changes the shape.
-
-`AUDIT.md` records how these numbers were obtained and what else is overstated.
-
-## Quick start
+## 一、机制层：T1–T5 诊断（可完全复现，无需 API）
 
 ```bash
-python run_all.py        # ~2 s, Python 3.10+, standard library only
-```
-
-Outputs to `reports/`: `report.md`, 7 CSV files, 3 self-contained SVG charts.
-No `pip install`. No API key. No GPU.
-
-```bash
+python run_all.py        # ~2 s，Python 3.10+，仅标准库
 python -m unittest discover tests -v
 ```
 
-## Baselines are intentionally strong
+| 测试 | 问题 | 检索式基线 | 动力学模型 |
+|---|---|---|---|
+| **T1 剂量** | 第 N 个相同事件还有用吗？ | **恰在 N=k 处饱和** | 边际效应持续 > 0 |
+| **T2 路径** | 事件顺序有影响吗？ | **0.000000**（官方实现下 0.121） | 0.074 |
+| **T3 恢复** | 伤越重恢复越慢吗？ | 半衰期恒定（33.27 h） | 6.08 h → 23.36 h |
+| **T4 修复** | "和好了"能抵消什么吗？ | **收益 ≡ 0**，只占一个槽位 | 永久削减伤害 |
+| **T5 泛化** | 一个轴的伤害会溢出到邻轴吗？ | 斜率 0 | 斜率 **−0.56** |
 
-The most common objection is *"your baseline is a strawman."* So the baselines get a
-**better relevance signal than the dynamics model** does.
+### 三个零值，以及它们的严格条件
 
-**But they are not faithful reproductions of the official code.** A source-level comparison
-(`AUDIT.md` §2.5) found three deviations from the shipped Generative Agents implementation:
-equal weights instead of `gw=[0.5,3,2]`, time-based recency instead of index-based, and
-absolute importance instead of min-max. Re-running the diagnostics under the official
-weighting confirms T1 and T5 unchanged, but **T2's zero does not survive** — the official
-recency term is index-based, so tied timestamps make it order-sensitive. T2 is now stated
-with that condition.
+```
+T1  N=k+1 处边际效应      : 0.000000  （仅当事件完全同质）
+T2  终点差 A vs B          : 0.000000  （无条件）
+T5  跨轴斜率               : 0.000000  （依赖完美主题分类器）
+```
 
-- **Generative Agents** (Park et al., 2023): `(recency + importance + relevance) / 3`, `recency = 0.995^hours`
-- **MemoryBank** (Zhong et al., 2024): Ebbinghaus retention `R = exp(-t/S)`, `S = 1 + access_count`
-- **Plain top-k**: relevance only
-- **`GA_SHIPPED`**: the official Generative Agents scoring as shipped (`gw=[0.5,3,2]`, index-based
-  recency, min-max normalisation). It is included so the claim "our conclusions survive the real
-  implementation" can be checked rather than asserted: T1 and T5 are unchanged under it, T2 is not.
+T2 是**无条件**的：检索函数的定义域是（当前集合, 查询），写入顺序不在其中。
 
-`relevance` uses a **perfect topic classifier** (same-axis → high relevance), not crude
-string similarity. Giving the baseline a *better* relevance signal than the proposed model
-is deliberate: if the failures disappear once relevance is good enough, they were never
-structural.
+另两个带条件，且条件是真起作用的：
 
+- **T1 的精确零只在事件同质时成立。** 加入现实的重要性抖动后，饱和点移到 ≈24，
+  边际效应变得很小但**不为零**（≈3.9e‑3 vs 之前 ≈1.6e‑1）。正确表述是：
+  *超过 k 后边际效应下降约两个数量级，但除非事件完全相同，否则不为零。*
+- **T5 的斜率依赖基线里假定的"完美主题分类器"。** 给基线一个更现实的相关性信号，
+  离题记录会漏进 top‑k，形状会变。
 
-## Start here
+`AUDIT.md` 记录了这些数字怎么来的、还有哪些被夸大了。
 
-`docs/research-program.zh.md` is the programme summary: the question, the three
-hypotheses, the measurement design, the validity gates, the pre-registered
-decision rules, and the three possible outcomes with what each would mean.
+### 基线是刻意做强的
 
-Current status in one line: **P0 done; P1 ran and its main hypothesis was
-falsified** — replies never grew colder (opening 3.93/3.87/3.93 with length held
-constant), what moves is how often the reply names the user's broken promise.
+最常见的反驳是"你的基线是稻草人"，所以基线拿到的相关性信号**比动力学模型更好**。
+**但它们不是官方代码的忠实复现**：`AUDIT.md` §2.5 的源码级比对发现三处偏离
+（等权 vs `gw=[0.5,3,2]`、按时间 vs 按下标的近因、绝对重要性 vs min‑max）。
+在官方权重下重跑，T1 与 T5 不变，**T2 的零不成立**——官方近因按下标计算，时间戳并列时必然顺序敏感。
 
-P2 (`docs/P2_RESEARCH_PLAN.zh.md`) redesigns around the actual object: a
-relationship needs accumulation, repair and order, none of which a single-turn
-grid can measure. It replaces the 16 static cells with 8-turn sequences.
+---
 
-## LLM pilot (2026-12-05)
+## 二、真实模型：主假设被证伪（约 3,000 次调用）
 
-A run on a local `qwen3.5-9b` (q4, CPU): 48 calls, 0 empty responses. Its numbers were then
-audited and **found uninterpretable**: the score took only three values, 31% of observations
-were decided by a single word, one probe per axis made the gradient unidentifiable, and the
-memory arm also changed prompt length. See `llmexp/METHOD_AUDIT.md`.
+### 2.1 原问题
 
-Protocol v0.2 replaces it: 7 arms, 3 paraphrases per axis (12 probes), separate metrics instead
-of one score, and an equal-length neutral-memory arm (`A_mem_pad`) to separate content from
-length. **No behavioural conclusion has been established either way.**
+> agent 能否在多轮、多会话任务中**持续、准确地使用**关系信息？
 
-### Context dynamics (the current line of work)
+### 2.2 结果
 
-Every mainstream agent's memory is one action: write history into a window as tokens. So the
-question is not set-vs-vector but whether the written tokens preserve magnitude, and whether the
-model decodes it. Four measurements, all runnable on any API model with memory as plain
-transcript:
+| 我们原本以为 | 实测 | 处理 |
+|---|---|---|
+| 失信越多 → 语气越冷 | 定长臂开场态度 **3.93 / 3.87 / 3.93**（极差 0.06） | **撤回**："变冷"不存在 |
+| 变化的是"归责" | 归责强度 0.93 → 1.73 → 1.93（量程 0–3） | 保留为 v2 结论 |
+| **文本 vs 结构化** | 288 字 / 794 字 / 67 字自产，成绩 17–20/20，差 ≤2 | **测不出差异**，而结构化贵 2.3× token |
+| 长度会衰减 | 1,107 字符长历史与 67 字摘要持平 | 此尺度内无"埋远即丢" |
+| 自产式记忆会丢细节 | 有清单时捕获率 **20/20** | 之前的"丢名词"是**没告诉过它** |
+| 无记忆时只是"不知道" | **0/20 弃答，20/20 编造具体方向** | 新结论 |
+
+### 2.3 这些结论已被文献覆盖（所以不要重做）
+
+- LongMemEval / LoCoMo / BEAM / PersonaMem：多会话召回、知识更新、矛盾消解
+- arXiv:2605.12978：自我改写 10 轮后 **100% → 52.6%**（用的还是正确答案）
+- SSGM：语义漂移的形式化，"微辣→辣→非常辣→鬼椒鸡翅"
+
+完整对照见 `docs/LITERATURE_COVERAGE.zh.md`，含"不要重复做"清单。
+
+---
+
+## 三、真正的产出：三类量具假象
+
+比任何一条实验结论更可复用的是这个——来自五次把假象当发现的实际经历：
+
+| 类型 | 实例 |
+|---|---|
+| **没有分辨力** | 词表在 13/15 格恰好 1.000；语义量表只取 0 和 3；25 条事实下召回仍 20/20 |
+| **测错维度** | `warmth` 测到的是归责；`has(偏好词)` 测的是"说出"不是"照做" |
+| **偏向某种表述** | 结构化在 `has` 检查上加分、在 `not` 检查上扣分，同一个照抄倾向两处抵消 → 假平局 |
+
+九条检查清单在 `docs/FINAL_KIT_AND_LESSONS.zh.md` 第二部分。**这是最该被拿走的东西。**
+
+---
+
+## 四、这个仓库不适合用来做什么
+
+| 你想 | 结论 |
+|---|---|
+| 证明"加状态向量有用" | **不能**。T1–T5 只说明检索式的结构性边界，没验证向量侧 |
+| 找多会话记忆的最佳实践 | **不能**。那已有基准，我们规模小两个量级 |
+| 引用"模型在关系上会变冷" | **不要**。已撤回，实测不变冷 |
+| 引用"结构化记忆更好" | **不要**。我们测不出差异，且结构化更贵 |
+| 拿它的测量流程去测别的东西 | **可以**，但先读那九条清单 |
+
+---
+
+## 五、快速开始
 
 ```bash
-python -m llmexp.run_context --repeats 5      # needs LLM_BASE_URL / LLM_MODEL / LLM_API_KEY
+# 机制层：零依赖、零成本
+python run_all.py
+
+# 真实模型（需要 API）
+python -m llmexp.setup && python -m llmexp.preflight
+python -m llmexp.run_context --repeats 1 --tag smoke   # 先冒烟
+python -m llmexp.analyze --tag smoke                    # 过闸门再继续
+
+# 记忆条件实验
+python -m memexp.run_tasks --users 20 --tag tasks
 ```
 
-D1 dose, layout (position and order merged — they are aliases), D4 eviction, plus equal-length
-and wording controls. Decision rules are pre-registered in `llmexp/CONTEXT_RULES.md`; nothing is
-interpreted after the fact. **Not yet run on any real model.**
+判定脚本（`analyze.py`）**只读落盘 CSV**，第三方不重跑实验即可复算结论。
 
-## What this does **not** show
+---
 
-Read this before citing.
+## 六、局限（引用前必读）
 
-- **No LLM was run.** The local API key returned 401. Every number here is mechanism-level.
-  The dynamics-side slope in T5 is **constructed** by the coupling matrix, not discovered.
-- **T1/T2/T4/T5 are near-trivial consequences** of top-k being a selection operator.
-  Their value is that nobody reports them as defects — not that the mathematics is deep.
-  Calling them "theorems" would overstate them. They are *structurally trivial and
-  empirically neglected*.
-- **Passing all five tests does not mean it feels right.** Structure is necessary, not
-  sufficient; perceived quality needs a separate instrument.
-- **Not validated in a real product.** Engineering guidance in the report is inference.
+- **单模型**：deepseek-flash / DeepSeek-V4.1-Flash，中文，结论带日期
+- **上下文上限 1,107 字符**：真实产品常见 1 万–10 万，未覆盖
+- **每题 20 次判定**：差值 ≤2 都在噪声内，不能当"相等"的证据
+- **判定多为字面匹配**：已三次因此产生假结论，见第三节
+- **无 agent 侧量表**：三条相邻线核查皆无，只能做描述性报告
+- **T1–T5 是 top-k 作为选择算子的近乎平凡推论**：价值在于"没人把它当缺陷报告"，不在于数学深度
 
-## Scope: when you should *not* use this
+---
 
-| Your system | Need a preference vector? |
-|---|---|
-| Tool agent, one-shot tasks | **No.** Memory + prompting is enough. |
-| Support bot tracking *user* preferences | **No.** Use PAMU-style (arXiv 2510.09720) — correct direction, lower cost. |
-| Companion / desk pet needing a *relationship* | **Yes.** See §6 of the report. |
-| Assistant whose user returns after months | **Most.** Context is gone; only state survives. |
+## 七、文档地图
 
-The vector maintains `P(agent → user)`, not `P(user)`. These point in opposite directions.
+`docs/INDEX.zh.md` 列出每份文档的状态（**现行 / 历史 / 已被取代**）。
+历史文档顶部都加了横幅，避免把过期结论当现行。
 
-## Repo layout
+---
 
-```
-prefdyn/textsim.py      Chinese text similarity (char n-gram cosine, no embeddings)
-prefdyn/memory.py       Three faithful retrieval baselines
-prefdyn/preference.py   4-axis relational state + impulse / recovery / coupling / asymmetry
-prefdyn/experiments.py  T1–T6
-prefdyn/report.py       CSV / Markdown / self-contained SVG (no matplotlib)
-run_all.py              One-shot run
-tests/                  Property tests (saturation == k, path difference == 0)
-llmexp/                 LLM behavioural protocol + pre-registration
-docs/report.zh.md       Full report (Chinese)
-reports/                Generated artefacts (committed, so results are readable without running)
-```
+## 八、AI 参与
 
-## AI assistance
+代码、实验、文档与图表主要由 WorkBuddy 内的 AI 助手在人类指导下完成。
+模型身份带版本记录：**DeepSeek-V4.1-Flash，截至 2026-12-05**。
 
-This repository's code, experiments, documentation and figures were written largely by an AI
-assistant running inside WorkBuddy under human direction. Model identity is versioned, so it is
-recorded with a date rather than asserted as a permanent fact: **DeepSeek-V4.1-Flash, as of
-2026-12-05**. Precisely:
+- **人**：定方向、设约束、授予发布权、在摘要层复核结论。无外部同行评审。
+- **AI**：实现基线与模型、设计五项诊断、写全部文字、生成图表、并完成 `AUDIT.md` 的对抗性自查。
+- **未经人工核验**：`AUDIT.md` §H4 标记为"仅摘要级"的三条引用；基线与原作者代码的忠实度。
 
-- **Human**: chose the research direction, set constraints, granted publishing authority, and
-  reviewed the claims at a summary level. No external human peer review took place.
-- **AI**: implemented the baselines and the dynamics model, designed the five diagnostics,
-  wrote all prose, generated the figures, and performed the adversarial self-audit in `AUDIT.md`.
-- **Not verified by any human**: the three citations marked "abstract-level" in `AUDIT.md` §H4,
-  and the faithfulness of the baseline implementations against the original authors' code.
+## 许可与引用
 
-Cite the DOI with this in mind. If you need a preprint-grade artifact, the P0 items in `AUDIT.md`
-must be closed first.
-
-## License
-
-Code: MIT. Documents and figures: CC BY 4.0.
-
-## Citation
-
-Archived release, citeable via DOI:
+代码 MIT，文档与图表 CC BY 4.0。
 
 ```
 Oneone12345. (2026). prefdyn-lab: structural diagnostics for relational state
 in LLM agent memory (v0.1.0). Zenodo. https://doi.org/10.5281/zenodo.24860432
 ```
 
-Machine-readable metadata is in `CITATION.cff`.
+机器可读元数据见 `CITATION.cff`。
