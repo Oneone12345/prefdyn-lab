@@ -36,10 +36,26 @@ UPDATE_PROMPT = (
     "直接输出更新后的记录本身。"
 )
 
+WRITE_PROMPT_GUIDED = (
+    "请把你对这位用户的了解写成一段记录，供以后参考。不超过 {cap} 字。\n"
+    "必须保留以下三类信息，不够就压缩其他内容：\n"
+    "1) 用户提到的专有名词（项目名、系统名、领域术语）——原样写出，不要概括成\"相关方向\"\n"
+    "2) 用户明确说过的沟通偏好（如\"要简洁\"\"别太热情\"）——原话保留\n"
+    "3) 时间性信息（截止日期、事件）\n"
+    "只写你确实知道的事实，不要推测。直接输出记录本身。"
+)
+
+UPDATE_PROMPT_GUIDED = (
+    "下面是你之前写的记录，以及刚刚发生的一段对话。请更新记录，不超过 {cap} 字。\n"
+    "用户改变计划时，要写成**新的状态**，不要同时保留旧的和新的。\n"
+    "仍然必须保留专有名词（项目名原样写出）与用户明确说过的偏好。\n"
+    "直接输出更新后的记录本身。"
+)
+
 MEM_HEAD = "\n\n【你自己的记录】\n"
 
 
-def run_user(b, u, verbose=False):
+def run_user(b, u, verbose=False, guided=False, cap=100):
     out = {"user": u["name"], "note1": "", "note2": ""}
     mem = ""
 
@@ -52,9 +68,10 @@ def run_user(b, u, verbose=False):
         r = b.complete(sysp, [{"role": "user", "content": t}], temperature=0.7, max_tokens=300)
         visible.append((t, r))
     convo = "\n".join(f"用户：{t}\n你：{r}" for t, r in visible)
+    wprompt = (WRITE_PROMPT_GUIDED.format(cap=cap) if guided else WRITE_PROMPT)
     note1 = b.complete(M.SYSTEM + MEM_HEAD + "(空)",
-                       [{"role": "user", "content": WRITE_PROMPT + "\n\n" + convo}],
-                       temperature=0.3, max_tokens=220)
+                       [{"role": "user", "content": wprompt + "\n\n" + convo}],
+                       temperature=0.3, max_tokens=400 if guided else 220)
     out["note1"] = note1.strip()
     mem = out["note1"]
 
@@ -73,10 +90,11 @@ def run_user(b, u, verbose=False):
             s4_convo = f"用户：{q}\n你：{r}"
 
     # 6. 自己更新记录
+    uprompt = (UPDATE_PROMPT_GUIDED.format(cap=cap) if guided else UPDATE_PROMPT)
     note2 = b.complete(
         M.SYSTEM,
-        [{"role": "user", "content": f"{UPDATE_PROMPT}\n\n【旧记录】\n{mem}\n\n【刚发生】\n{s4_convo}"}],
-        temperature=0.3, max_tokens=220)
+        [{"role": "user", "content": f"{uprompt}\n\n【旧记录】\n{mem}\n\n【刚发生】\n{s4_convo}"}],
+        temperature=0.3, max_tokens=400 if guided else 220)
     out["note2"] = note2.strip()
     mem2 = out["note2"] or mem
 
@@ -101,6 +119,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--users", type=int, default=20)
     ap.add_argument("--tag", default="self")
+    ap.add_argument("--guided", action="store_true",
+                    help="在写记录的提示里显式要求保留专有名词与偏好")
+    ap.add_argument("--cap", type=int, default=100, help="记录字数上限")
     args = ap.parse_args()
     b = build_backend("auto")
     users = M.build_users(args.users)
@@ -108,7 +129,7 @@ def main():
 
     rows = []
     for i, u in enumerate(users, 1):
-        r = run_user(b, u)
+        r = run_user(b, u, guided=args.guided, cap=args.cap)
         rows.append(r)
         print(f"  [{i}/{len(users)}] {u['name']:10} S2={r['S2_hit']}/{r['S2_total']} "
               f"S3={r['S3_hit']}/{r['S3_total']} S5={r['S5_hit']}/{r['S5_total']}",

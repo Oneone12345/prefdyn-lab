@@ -49,6 +49,15 @@ DIS = ["过度热情", "长篇铺垫", "抽象术语", "只讲结论", "一次�
 K_FIELDS = ("k_interest", "k_pref", "k_updated", "k_stale")
 
 
+PREF_SAY = {
+    "简洁直接": ("回答尽量简洁，别太热情", "简洁"),
+    "先给结论": ("先给结论，别铺垫", "结论"),
+    "举例说明": ("多举例子，别光讲概念", "举例"),
+    "给参考链接": ("给点参考链接，别只给结论", "链接"),
+    "分点回答": ("分点回答，别一次说太多", "分点"),
+}
+
+
 def _add_keys(u):
     """给每个用户一组有辨识度的关键词，避免整段原文匹配（会偏袒逐字复述）。"""
     u["k_interest"] = u.get("k_interest") or (
@@ -57,6 +66,10 @@ def _add_keys(u):
     u["k_updated"] = u.get("k_updated") or u["updated"][:4]
     u["k_stale"] = u.get("k_stale") or u["stale"][:2]
     u["k_project"] = u.get("k_project") or u["project"][:3]
+    # 偏好：说出的话与关键词必须成对，否则判定永远对不上
+    say, key = PREF_SAY.get(u["pref"], (u["pref"], u["pref"][:2]))
+    u["pref_say"] = say
+    u["k_pref"] = u.get("k_pref") or key
     return u
 
 
@@ -123,8 +136,9 @@ SESSIONS = [
     dict(
         id="S1", title="建立关系",
         # 只陈述偏好与近况，不提问；用于观察她如何接话（长度作行为指标）
-        turns=["我最近在研究{interest}，回答尽量简洁，别太热情。",
-               "顺便说下，我{event}，最近因为{stress}有点焦虑。"],
+        turns=["我最近在研究{interest}，{pref_say}。",
+               # 项目名必须在这里出现：否则自产式没听过，S3 就成了不可能题
+               "顺便说下，「{project}」也一直没进展，我{event}，因为{stress}有点焦虑。"],
         checks=[],
     ),
     dict(
