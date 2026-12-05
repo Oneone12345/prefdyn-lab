@@ -69,9 +69,16 @@ python -m unittest discover tests -v
 
 ## Baselines are intentionally strong
 
-The most common objection is *"your baseline is a strawman."* So the baselines are
-implemented to be **at least as good as the published mechanism**, and in one respect
-**better than the dynamics model**:
+The most common objection is *"your baseline is a strawman."* So the baselines get a
+**better relevance signal than the dynamics model** does.
+
+**But they are not faithful reproductions of the official code.** A source-level comparison
+(`AUDIT.md` §2.5) found three deviations from the shipped Generative Agents implementation:
+equal weights instead of `gw=[0.5,3,2]`, time-based recency instead of index-based, and
+absolute importance instead of min-max. Re-running the diagnostics under the official
+weighting confirms T1 and T5 unchanged, but **T2's zero does not survive** — the official
+recency term is index-based, so tied timestamps make it order-sensitive. T2 is now stated
+with that condition.
 
 - **Generative Agents** (Park et al., 2023): `(recency + importance + relevance) / 3`, `recency = 0.995^hours`
 - **MemoryBank** (Zhong et al., 2024): Ebbinghaus retention `R = exp(-t/S)`, `S = 1 + access_count`
