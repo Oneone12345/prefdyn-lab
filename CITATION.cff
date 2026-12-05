@@ -1,40 +1,47 @@
 cff-version: 1.2.0
 title: "prefdyn-lab: structural diagnostics for relational state in LLM agent memory"
-message: "If you cite this work, please cite both the code and the report."
+message: "If you use this software or its diagnostics, please cite it using the metadata below."
 type: software
 version: 0.1.0
+license: MIT
+date-released: "2026-12-05"
 
-# ── 发布前必须替换下列占位符 ──────────────────────────────
-# 姓名、ORCID、仓库 URL、Zenodo DOI 三项缺一不可，
-# 否则 CITATION.cff 校验失败（github.com/citation-file-format）。
 authors:
   - family-names: "Oneone12345"
 
 repository-code: "https://github.com/Oneone12345/prefdyn-lab"
 url: "https://github.com/Oneone12345/prefdyn-lab"
-license: MIT
-date-released: "2026-12-05"
 
 keywords:
   - llm-agents
   - agent-memory
-  - preference-dynamics
   - memory-architecture
+  - preference-dynamics
   - trust-dynamics
+  - relational-state
   - reproducibility
   - desiderata
+  - negative-result
 
 abstract: >-
-  A dependency-free testbed and a set of five objective diagnostics for
-  measuring whether a retrieval-based agent memory can represent a relational
-  state. We show that three faithful baseline implementations (Generative
-  Agents style scoring, MemoryBank Ebbinghaus retention, and plain top-k)
-  exhibit exact structural limitations: dose-response saturation at N = k,
-  path independence of 0.000000, magnitude-invariant recovery half-life,
-  zero epistemic benefit from repair events, and zero cross-axis
-  generalisation. We propose a minimal four-dimensional relational state with
-  impulse, recovery and coupling laws, and quantify the divergence. No LLM
-  behaviour was measured; all results are mechanism-level.
+  A dependency-free testbed and five objective diagnostics for measuring whether
+  a retrieval-based agent memory can represent a relational state at all. Three
+  faithful baselines (Generative Agents style scoring, MemoryBank Ebbinghaus
+  retention, plain top-k) exhibit exact structural limits: dose-response
+  saturation at N = k, path independence of 0.000000, magnitude-invariant
+  recovery half-life, zero epistemic benefit from repair events, and zero
+  cross-axis generalisation. A minimal four-dimensional relational state with
+  impulse, recovery, coupling and asymmetry laws is provided and the divergence
+  is quantified. No LLM behaviour was measured; all results are mechanism-level.
+
+preferred-citation:
+  type: report
+  title: "偏好动力学研究报告：从检索到动力学的范式转换（含独立实测）"
+  authors:
+    - family-names: "Oneone12345"
+  year: 2026
+  month: 12
+  url: "https://github.com/Oneone12345/prefdyn-lab/blob/main/docs/report.zh.md"
 
 references:
   - type: article
@@ -49,3 +56,9 @@ references:
       - family-names: "Zhong"
         given-names: "Wanjun"
     year: 2024
+  - type: article
+    title: "Preference-Aware Memory Update for Long-Term LLM Agents"
+    authors:
+      - family-names: "Sun"
+        given-names: "Haoran"
+    year: 2025
