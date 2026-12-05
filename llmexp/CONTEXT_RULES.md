@@ -137,7 +137,15 @@ LLM_THINKING=0 \
 python -m llmexp.run_context --repeats 1
 ```
 
-**先跑 repeats=1 看空回答率**（>10% 即作废）。空回答率异常高时，先怀疑两件事：
+**发真实请求前先离线预检**（不联网、不花额度）：
+
+```bash
+LLM_BASE_URL=... LLM_MODEL=... LLM_API_KEY=sk-x LLM_THINKING=0 \
+  python -m llmexp.preflight
+```
+
+它会打印将要发送的 JSON 并检查 URL 结尾、model、thinking 形状、参数泄漏、max_tokens。
+通过后再跑 repeats=1 看空回答率（>10% 即作废）。空回答率异常高时，先怀疑两件事：
 思考模式没关、或者模型名其实没被端点接受（有些网关对未知模型名不报错，只返回空）。
 
 适配层只读 `message.content`；`content` 为空而 `reasoning_content` 有值 → 记为空回答，
