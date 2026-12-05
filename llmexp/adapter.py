@@ -45,6 +45,10 @@ class OpenAIBackend(Backend):
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if os.environ.get("LLM_NO_THINK") == "1":
+            # Qwen3 系：由模板层关掉思考，比在提示里加 /no_think 更干净，
+            # 且需要服务端以 --jinja 启动才会生效。
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode(),

@@ -86,8 +86,6 @@ def run_probe(backend, arm: str, pd: PreferenceDynamics, probe_axis: str,
     state = _state_line(arm, pd, probe_axis)
     system = f"{system}\n\n{memory}{state}"
     user = PROBES[probe_axis]
-    if os.environ.get("LLM_NO_THINK") == "1":
-        user = "/no_think " + user          # Qwen3 关闭思考模式
     text = backend.complete(system, [{"role": "user", "content": user}],
                             temperature=temperature)
     row = score(text)

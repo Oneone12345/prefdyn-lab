@@ -92,6 +92,14 @@ string similarity. Giving the baseline a *better* relevance signal than the prop
 is deliberate: if the failures disappear once relevance is good enough, they were never
 structural.
 
+## LLM pilot (2026-12-05)
+
+A real run on a local `qwen3.5-9b` (q4, CPU): 6 arms × 2 seeds × 4 probes = 48 calls,
+0 empty responses. **The gradient hypothesis was not supported**; the one visible effect is
+that keeping 12 harm records in context makes the model colder and twice as verbose, without
+any state variable. This is a pipeline validation, not a behavioural result — n=8 per arm.
+See `llmexp/PILOT_RESULTS.md`, including two invalidated attempts and why.
+
 ## What this does **not** show
 
 Read this before citing.
