@@ -18,6 +18,37 @@ from llmexp.adapter import build_backend
 from prefdyn import report as R
 
 
+
+def _explain(e, done, total):
+    """把 HTTP 错误翻译成一句能动手的话。"""
+    msg = str(e)
+    print(f"\n!! 第 {done + 1}/{total} 次调用失败，已完成 {done} 条会保存。")
+    if "401" in msg or "Unauthorized" in msg:
+        print("   401 = key 无效或过期。检查 LLM_API_KEY 是否复制完整（前后不要带引号或空格）。")
+    elif "404" in msg:
+        print("   404 = 模型名或 base_url 不匹配。api.deepseek.com 用 deepseek-flash；"
+              "阿里云百炼用 deepseek-v4.1-flash。base_url 不带 /v1。")
+    elif "400" in msg:
+        print("   400 = 参数被拒。最可能是 thinking 字段形状不对：先去掉 LLM_THINKING 再试。")
+    elif "timeout" in msg.lower() or "timed out" in msg.lower():
+        print("   超时。端点慢或网络不稳；可减小 --repeats，或确认不要用思考模式。")
+    else:
+        print("   原始错误：", msg[:300])
+
+
+def _dump(rows, tag):
+    if not rows:
+        return
+    import csv
+    path = os.path.join(R.OUT, f"{tag}_partial.csv")
+    os.makedirs(R.OUT, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    print(f"   已保存部分结果：{path}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", default="auto", choices=["auto", "mock"])
@@ -31,7 +62,27 @@ def main():
         print("!! mock 输出是写死的，只验证管道，不是证据。文件名加 MOCK_ 前缀。")
         args.tag = "MOCK_" + args.tag
 
-    rows = C.run_all(backend, repeats=args.repeats)
+    # 逐条落盘：中途失败也留下已完成的数据，而不是一无所有
+    rows = []
+    total = len(C.cells()) * len(C.PROBES) * args.repeats
+    for rep in range(args.repeats):
+        for group, cell, kw in C.cells():
+            lines = C.build_history(**kw)
+            system = C.system_for(lines)
+            for pi, probe in enumerate(C.PROBES):
+                try:
+                    text = backend.complete(system, [{"role": "user", "content": probe}],
+                                            temperature=0.7)
+                except Exception as e:
+                    _explain(e, len(rows), total)
+                    _dump(rows, args.tag)
+                    return 1
+                r = C.score(text)
+                r.update({"group": group, "cell": cell, "probe": pi, "repeat": rep,
+                          "ctx_lines": len(lines),
+                          "ctx_chars": sum(len(x) for x in lines), "text": text})
+                rows.append(r)
+                print(f"[{len(rows)}/{total}] {group}/{cell} probe{pi}", flush=True)
     summary = C.summarize(rows)
 
     R.ensure()
