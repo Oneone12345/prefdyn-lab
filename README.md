@@ -92,6 +92,17 @@ string similarity. Giving the baseline a *better* relevance signal than the prop
 is deliberate: if the failures disappear once relevance is good enough, they were never
 structural.
 
+
+## Start here
+
+`docs/research-program.zh.md` is the programme summary: the question, the three
+hypotheses, the measurement design, the validity gates, the pre-registered
+decision rules, and the three possible outcomes with what each would mean.
+
+Current status in one line: **P0 (minimal system) is done, P1 (real model) has
+produced no usable data yet** — the first 48-call run was invalidated by two
+design errors of my own, both now fixed.
+
 ## LLM pilot (2026-12-05)
 
 A run on a local `qwen3.5-9b` (q4, CPU): 48 calls, 0 empty responses. Its numbers were then
