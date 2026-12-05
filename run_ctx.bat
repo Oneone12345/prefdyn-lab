@@ -45,8 +45,11 @@ echo ============================================================
 if exist "llmexp\local.json" (
   echo local.json found, skipping setup.
 ) else (
-  echo No config yet. Answer the prompts below.
-  echo The API key is typed hidden and never echoed.
+  echo No config yet.
+  echo.
+  echo   TIP: if pasting into this window does not work, open Notepad,
+  echo        paste your key, and save as:  llmexp\key.txt
+  echo        then run this file again. It reads that file automatically.
   "%PY%" -m llmexp.setup
   if not exist "llmexp\local.json" (
     echo [FAIL] setup did not produce llmexp\local.json.
