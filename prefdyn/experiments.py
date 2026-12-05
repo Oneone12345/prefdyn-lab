@@ -284,3 +284,56 @@ def t9_order_sensitivity(kind="GA_SHIPPED", k=8, n_harm=3, n_filler=20):
         for o in ("harms_last", "harms_first", "shuffled"):
             out[(("topic" if ta else "chars"), o)] = build(o, ta)
     return out
+
+
+# ---------------------------------------------------------------- T10 维护算子
+def _salience(picked, axis, count_aware):
+    """读者模型：能否从记录文本里读出"几次"。
+
+    这是 T10 的关键假设——剂量能不能活下来，取决于**读者能不能解码幅度**，
+    而不只取决于存储方式。count_aware=False 模拟"只读定性措辞"的读者。
+    """
+    import re
+    total = 0.0
+    for _, r in picked:
+        if r.axis != axis or r.valence >= 0:
+            continue
+        n = 1
+        if count_aware:
+            m = re.search(r"(\d+)\s*次", r.text)
+            if m:
+                n = int(m.group(1))
+        total += (r.importance / 10.0) * n
+    return total
+
+
+def t10_consolidation(kind="GA", k=8, every=3, nmax=60):
+    """记忆维护（摘要/合并）能否保住剂量响应？
+
+    三种维护方式 × 两种读者。动机：如果"摘要"能救回剂量，那么对检索范式的
+    批评就是伪命题；如果不能，缺口就是**维护算子丢失了标量**，而不是"没用向量"。
+    """
+    def run(mode, N, count_aware):
+        mem = memory.build(kind, k=k)
+        _filler(mem, 20, 0.0)
+        negs = []
+        for _ in range(N):
+            negs.append(mem.add(TRUST_NEG[0], 0.0, IMP, "trust", -1.0))
+            if mode != "raw" and len(negs) >= every:
+                for x in negs:
+                    x.alive = False
+                n = len(negs)
+                txt = (f"用户多次失信（共{n}次）" if mode == "consol_count"
+                       else "用户多次失信")
+                mem.add(txt, 0.0, IMP, "trust", -1.0)
+                negs = []
+        picked = mem.retrieve(QUERY["trust"], 3600.0, qaxis="trust")
+        return s_of(BETA * _salience(picked, "trust", count_aware))
+
+    Ns = [1, 3, 6, 9, 12, 20, 30, 60]
+    out = {}
+    for mode in ("raw", "consol_vague", "consol_count"):
+        out[(mode, True)] = [run(mode, n, True) for n in Ns]
+    out[("consol_count", False)] = [run("consol_count", n, False) for n in Ns]
+    out[("consol_vague", False)] = [run("consol_vague", n, False) for n in Ns]
+    return Ns, out

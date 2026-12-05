@@ -122,6 +122,21 @@ def main():
     L.append("\n要点：饱和点随 k **一一对应地移动**（N* = k），路径差恒为 0，异轴斜率恒为 0。"
              "加大 k 只是把「记仇的容量」交给一个检索超参，不产生任何动力学性质。")
 
+    # ============ T10
+    L.append("\n## T10 记忆维护能否保住剂量响应\n")
+    Ns, t10 = E.t10_consolidation("GA", k=8)
+    head10 = ["N"] + ["不维护", "摘要(丢失次数)", "摘要(保留次数)", "保留次数+读者读不出"]
+    trows = [[n] + [round(t10[(m, ca)][i], 3) for m, ca in
+                    [("raw", True), ("consol_vague", True),
+                     ("consol_count", True), ("consol_count", False)]]
+             for i, n in enumerate(Ns)]
+    R.write_csv("t10_consolidation.csv", head10, trows)
+    L.append(R.md_table(head10, trows, fmt={i: 3 for i in range(1, 5)}))
+    L.append("\n要点：**摘要本身会损失剂量**——写成「多次」比不维护更差，因为它把一个可数的量"
+             "压成了定性措辞。只有「保留次数」且**读者能解码**时，曲线才突破 k 的上限"
+             "（0.762→0.906）；同一份保留次数的存储，换个读不出数字的读者，结果与「丢失次数」"
+             "逐位相同。所以缺口不在「没用向量」，而在**维护算子没有保住标量、读者没有解码它**。")
+
     # ============ T9
     L.append("\n## T9 写入顺序 vs 相关度质量（分离两个因素）\n")
     t9 = E.t9_order_sensitivity("GA_SHIPPED", k=8, n_harm=3)

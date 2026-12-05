@@ -127,5 +127,33 @@ class TestOrderSensitivity(unittest.TestCase):
         self.assertGreater(max(chars) - min(chars), 0.3)
 
 
+class TestConsolidation(unittest.TestCase):
+    """维护算子（摘要/合并）是否保住剂量。这是判断"检索范式能否自救"的关键。"""
+
+    def test_raw_saturates_at_k(self):
+        Ns, out = E.t10_consolidation(kind="GA", k=8)
+        raw = out[("raw", True)]
+        self.assertAlmostEqual(raw[-1], raw[Ns.index(9)], places=9)
+
+    def test_vague_summary_is_worse_than_no_maintenance(self):
+        Ns, out = E.t10_consolidation(kind="GA", k=8)
+        raw, vague = out[("raw", True)], out[("consol_vague", True)]
+        self.assertLess(vague[4], raw[4])          # 同期更低
+
+    def test_count_preserving_summary_breaks_the_ceiling(self):
+        Ns, out = E.t10_consolidation(kind="GA", k=8)
+        raw, cnt = out[("raw", True)], out[("consol_count", True)]
+        self.assertGreater(cnt[-1], raw[-1] + 0.1)
+
+    def test_advantage_lives_in_the_reader_not_the_store(self):
+        """保留数字但读者读不出 -> 与"丢失次数"完全一致。
+
+        这条断言把优势归因钉死在"解码能力"上：存储里存了数字不算数。
+        """
+        Ns, out = E.t10_consolidation(kind="GA", k=8)
+        self.assertEqual([round(x, 9) for x in out[("consol_count", False)]],
+                         [round(x, 9) for x in out[("consol_vague", False)]])
+
+
 if __name__ == "__main__":
     unittest.main()
