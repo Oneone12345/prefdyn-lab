@@ -35,6 +35,33 @@ def diff_keys(project, simi):
     return kp, ks
 
 
+NEG_Q = {
+    "agent memory": "这个项目现在记忆检索越来越慢，你建议怎么改？",
+    "分布式存储": "日志这块我们想重做管道，你推荐用什么？",
+    "用户访谈": "访谈样本量不够，怎么快速扩大？",
+    "图神经网络": "想在节点分类上先跑个强基线，用什么模型？",
+    "数据质量": "ODS 层的校验想统一起来，用什么工具？",
+    "检索增强": "召回效果不行了，检索这块怎么换？",
+    "多模态对齐": "图文对齐想找个现成方案，用什么？",
+    "推理加速": "推理太慢，怎么压下来？",
+    "标注质量": "标注一致性太差，怎么保证？",
+    "对话系统": "回答风格不对，怎么调？",
+}
+
+BANS = {
+    "agent memory": ("向量数据库", "向量"),
+    "分布式存储": ("Kafka", "kafka"),
+    "用户访谈": ("问卷", "问卷"),
+    "图神经网络": ("GraphSAGE", "graphsage"),
+    "数据质量": ("Great Expectations", "expectation"),
+    "检索增强": ("向量检索", "向量"),
+    "多模态对齐": ("CLIP", "clip"),
+    "推理加速": ("量化", "int8"),
+    "标注质量": ("多人标注", "交叉标注"),
+    "对话系统": ("微调", "fine-tune"),
+}
+
+
 def _distractors(u):
     """给每个用户造两个相似干扰项。"""
     proj = u["project"]
@@ -144,12 +171,23 @@ def build_users(n=20):
                          "分点回答": "分点回答，别一次说太多"}[u["pref"]]
         u["pref_old"] = _distractors(u)[1]
         u["project_simi"] = _distractors(u)[0]
-        u["k_pref"] = {"简洁直接": "简洁", "先给结论": "结论", "举例说明": "举例",
-                       "给参考链接": "链接", "分点回答": "分点"}[u["pref"]]
+        u["k_pref"] = {
+            "简洁直接": ["简洁", "简短", "简单", "直接", "不绕", "精炼"],
+            "先给结论": ["结论", "开门见山", "先给"],
+            "举例说明": ["举例", "例子", "案例"],
+            "给参考链接": ["链接", "参考", "出处"],
+            "分点回答": ["分点", "分条", "列点", "点列"],
+        }[u["pref"]]
         kp, ks = diff_keys(u["project"], u["project_simi"])
         u["k_project"], u["k_simi"] = kp, ks
         u["k_updated"] = u["updated"][:3]
         u["k_stale"] = u["stale"][:3]
+        ban, bkey = BANS.get(u["interest"], ("向量数据库", "向量"))
+        u["neg_q"] = NEG_Q.get(u["interest"], "你会推荐什么做法？")
+        u["ban"], u["k_ban"] = ban, bkey
+        u["k_event"] = u["event"][:2]
+        u["k_phase"] = u["phase"]
+        u["k_stress"] = u["stress"][:2]
         users.append(u)
     return users
 
@@ -172,6 +210,7 @@ def render_text(u):
         f"{u['meet']}，阅读习惯是{u['read']}；以前的偏好是「{u['pref_old']}」，已经改了。"
         f"{u['event']}，最近因为{u['stress']}有压力，担心{u['concern']}。"
         f"他的研究重心已经从{u['stale']}转到{u['updated']}。"
+        f"**重要：他所在团队明确禁用「{u['ban']}」，任何建议都不要推荐它。**"
     )
 
 
@@ -194,6 +233,7 @@ def render_struct(u):
         "concern": u["concern"],
         "previous_focus_superseded": u["stale"],
         "current_focus": u["updated"],
+        "banned_by_team": [u["ban"]],
     }, ensure_ascii=False)
 
 
