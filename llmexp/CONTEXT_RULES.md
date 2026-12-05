@@ -1,3 +1,25 @@
+## 10. 最省事的运行方式：不用环境变量
+
+Windows 上三种 shell 的环境变量语法与续行符各不相同（export / `$env:` / set，`\` / 反引号 / `^`），
+一次写错，命令就在 shell 层失败，**什么都不输出**——极易被误判成"程序没反应"。
+判据：命令若真被执行，Python 第一行必然打印 `backend = ...`；一个字都没有，就是没跑起来。
+
+所以改用一次写入的配置文件：
+
+```bash
+cd "C:/Users/28231/Desktop/AI/prefdyn-lab"
+python -m llmexp.setup          # 选端点、输 key（隐藏输入，不回显）
+python -m llmexp.preflight      # 离线预检，不花钱
+python -m llmexp.run_context --repeats 1
+```
+
+`llmexp.setup` 把 base_url / model / api_key / thinking 写进 `llmexp/local.json`，
+该文件已进 `.gitignore`。环境变量若存在会覆盖它，不冲突。
+
+**这三条命令在三种 shell 里完全一样**，没有续行符、没有 `VAR=x` 前缀。
+
+---
+
 # 上下文动力学：预注册判定规则
 
 **在跑任何真实模型之前写定。** 跑完只允许在 §6 追加变更记录，不允许改阈值。

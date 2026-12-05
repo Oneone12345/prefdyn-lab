@@ -14,3 +14,6 @@ reports/*.tmp
 # mock 后端的产物永远不入库（它们是合成数据，不是证据）
 reports/MOCK_*
 reports/llm_local_*
+
+# 本地凭据，永不入库
+llmexp/local.json

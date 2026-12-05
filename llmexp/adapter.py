@@ -14,6 +14,18 @@ import urllib.error
 import urllib.request
 
 
+def _local_config():
+    """llmexp/local.json（由 llmexp.setup 生成）。环境变量优先级更高。"""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "local.json")
+    if not os.path.exists(p):
+        return {}
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f) or {}
+    except Exception:
+        return {}
+
+
 class Backend:
     name = "base"
 
@@ -27,10 +39,14 @@ class OpenAIBackend(Backend):
 
     def __init__(self, base_url: str | None = None, model: str | None = None,
                  api_key: str | None = None, timeout: int = 240):
+        cfg = _local_config()
         self.base_url = (base_url or os.environ.get("LLM_BASE_URL")
-                         or "https://api.openai.com/v1").rstrip("/")
-        self.model = model or os.environ.get("LLM_MODEL") or "gpt-4o-mini"
-        self.api_key = api_key or os.environ.get("LLM_API_KEY") or ""
+                         or cfg.get("base_url") or "https://api.openai.com/v1").rstrip("/")
+        self.model = model or os.environ.get("LLM_MODEL") or cfg.get("model") or "gpt-4o-mini"
+        self.api_key = api_key or os.environ.get("LLM_API_KEY") or cfg.get("api_key") or ""
+        self.source = ("env" if os.environ.get("LLM_API_KEY") else
+                       ("local.json" if cfg else "none"))
+        self.thinking_pref = os.environ.get("LLM_THINKING") or cfg.get("thinking")
         self.timeout = timeout
         self.strip_think = os.environ.get("LLM_STRIP_THINK", "1") == "1"
         self.local = any(h in self.base_url for h in ("127.0.0.1", "localhost"))
@@ -50,7 +66,7 @@ class OpenAIBackend(Backend):
             payload["chat_template_kwargs"] = {"enable_thinking": False}
         # DeepSeek v4 默认开启思考模式。LLM_THINKING=0 显式关掉，否则会慢、
         # 贵，且 message.content 可能为空（推理在 reasoning_content 里）。
-        think = os.environ.get("LLM_THINKING")
+        think = os.environ.get("LLM_THINKING") or self.thinking_pref
         if think is not None:
             payload["thinking"] = {"type": "enabled" if think == "1" else "disabled"}
         req = urllib.request.Request(
