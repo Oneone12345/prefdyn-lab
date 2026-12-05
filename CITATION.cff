@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+title: "prefdyn-lab: structural diagnostics for relational state in LLM agent memory"
+message: "If you cite this work, please cite both the code and the report."
+type: software
+version: 0.1.0
+
+# ── 发布前必须替换下列占位符 ──────────────────────────────
+# 姓名、ORCID、仓库 URL、Zenodo DOI 三项缺一不可，
+# 否则 CITATION.cff 校验失败（github.com/citation-file-format）。
+authors:
+  - family-names: "Oneone12345"
+
+repository-code: "https://github.com/Oneone12345/prefdyn-lab"
+url: "https://github.com/Oneone12345/prefdyn-lab"
+license: MIT
+date-released: "2026-12-05"
+
+keywords:
+  - llm-agents
+  - agent-memory
+  - preference-dynamics
+  - memory-architecture
+  - trust-dynamics
+  - reproducibility
+  - desiderata
+
+abstract: >-
+  A dependency-free testbed and a set of five objective diagnostics for
+  measuring whether a retrieval-based agent memory can represent a relational
+  state. We show that three faithful baseline implementations (Generative
+  Agents style scoring, MemoryBank Ebbinghaus retention, and plain top-k)
+  exhibit exact structural limitations: dose-response saturation at N = k,
+  path independence of 0.000000, magnitude-invariant recovery half-life,
+  zero epistemic benefit from repair events, and zero cross-axis
+  generalisation. We propose a minimal four-dimensional relational state with
+  impulse, recovery and coupling laws, and quantify the divergence. No LLM
+  behaviour was measured; all results are mechanism-level.
+
+references:
+  - type: article
+    title: "Generative Agents: Interactive Simulacra of Human Behavior"
+    authors:
+      - family-names: "Park"
+        given-names: "Joon Sung"
+    year: 2023
+  - type: article
+    title: "MemoryBank: Enhancing Large Language Models with Long-Term Memory"
+    authors:
+      - family-names: "Zhong"
+        given-names: "Wanjun"
+    year: 2024

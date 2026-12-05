@@ -1,0 +1,54 @@
+name: reproduce
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Assert zero third-party dependencies
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+          allowed = {"math", "random", "re", "csv", "os", "sys", "dataclasses", "unittest"}
+          bad = []
+          for p in pathlib.Path(".").rglob("*.py"):
+              for line in p.read_text(encoding="utf-8").splitlines():
+                  m = re.match(r"\s*(?:from|import)\s+([A-Za-z_][\w.]*)", line)
+                  if m:
+                      root = m.group(1).split(".")[0]
+                      if root not in allowed and root != "prefdyn":
+                          bad.append(f"{p}: {root}")
+          if bad:
+              print("unexpected import:", *bad, sep="\n  ")
+              sys.exit(1)
+          print("ok: standard library only")
+          PY
+
+      - name: Run experiments
+        run: python run_all.py
+
+      - name: Run property tests
+        run: python -m unittest discover tests -v
+
+      - name: Verify generated artefacts exist
+        run: |
+          test -f reports/report.md
+          test -f reports/t1_dose.csv
+          test -f reports/t5_gradient.svg
+          ! grep -rq "var(--" reports/*.svg
+          echo "ok: artefacts present and SVG self-contained"

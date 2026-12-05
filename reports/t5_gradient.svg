@@ -1,0 +1,36 @@
+<svg viewBox="0 0 660 300" width="660" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>T5 跨轴泛化</title>
+<style>
+.ax{stroke:#9ca3af;stroke-width:0.5;fill:none}
+.gr{stroke:#d1d5db;stroke-width:0.5;stroke-dasharray:2 4;fill:none}
+.tx{fill:#4b5563;font-size:11px;font-family:ui-sans-serif,system-ui,sans-serif}
+.leg{fill:#1f2937;font-size:11px;font-family:ui-sans-serif,system-ui,sans-serif}
+.s1{stroke:#2563eb;stroke-width:2;fill:none}
+.s2{stroke:#dc2626;stroke-width:2;fill:none}
+.s3{stroke:#d97706;stroke-width:2;fill:none}
+.s4{stroke:#059669;stroke-width:2;fill:none}
+@media (prefers-color-scheme: dark){
+.ax{stroke:#6b7280}.gr{stroke:#374151}.tx{fill:#9ca3af}.leg{fill:#e5e7eb}
+.s1{stroke:#60a5fa}.s2{stroke:#f87171}.s3{stroke:#fbbf24}.s4{stroke:#34d399}
+}
+</style>
+<line class="ax" x1="62" y1="258" x2="510" y2="258"/>
+<line class="ax" x1="62" y1="22" x2="62" y2="258"/>
+<line class="gr" x1="62" y1="258.0" x2="510" y2="258.0"/>
+<text class="tx" x="54" y="262.0" text-anchor="end">0.00</text>
+<line class="gr" x1="62" y1="140.0" x2="510" y2="140.0"/>
+<text class="tx" x="54" y="144.0" text-anchor="end">0.29</text>
+<line class="gr" x1="62" y1="22.0" x2="510" y2="22.0"/>
+<text class="tx" x="54" y="26.0" text-anchor="end">0.59</text>
+<polyline class="s1" points="62.0,39.5 330.8,258.0 420.4,258.0 510.0,258.0" stroke-dasharray="5 4" stroke-linejoin="round"/>
+<line class="s1" x1="524" y1="28" x2="542" y2="28" stroke-dasharray="5 4"/>
+<text class="leg" x="548" y="32">检索</text>
+<polyline class="s2" points="62.0,43.5 330.8,43.5 420.4,43.5 510.0,43.5" stroke-dasharray="5 4" stroke-linejoin="round"/>
+<line class="s2" x1="524" y1="45" x2="542" y2="45" stroke-dasharray="5 4"/>
+<text class="leg" x="548" y="49">全泛化</text>
+<polyline class="s3" points="62.0,43.5 330.8,126.5 420.4,150.4 510.0,171.3" stroke-linejoin="round"/>
+<line class="s3" x1="524" y1="62" x2="542" y2="62"/>
+<text class="leg" x="548" y="66">动力学</text>
+<text class="tx" x="286.0" y="290" text-anchor="middle">与受害轴的概念距离</text>
+<text class="tx" x="16" y="14">目标轴响应 R</text>
+</svg>

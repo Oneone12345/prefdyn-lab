@@ -1,0 +1,33 @@
+<svg viewBox="0 0 660 300" width="660" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>T8 恢复曲线</title>
+<style>
+.ax{stroke:#9ca3af;stroke-width:0.5;fill:none}
+.gr{stroke:#d1d5db;stroke-width:0.5;stroke-dasharray:2 4;fill:none}
+.tx{fill:#4b5563;font-size:11px;font-family:ui-sans-serif,system-ui,sans-serif}
+.leg{fill:#1f2937;font-size:11px;font-family:ui-sans-serif,system-ui,sans-serif}
+.s1{stroke:#2563eb;stroke-width:2;fill:none}
+.s2{stroke:#dc2626;stroke-width:2;fill:none}
+.s3{stroke:#d97706;stroke-width:2;fill:none}
+.s4{stroke:#059669;stroke-width:2;fill:none}
+@media (prefers-color-scheme: dark){
+.ax{stroke:#6b7280}.gr{stroke:#374151}.tx{fill:#9ca3af}.leg{fill:#e5e7eb}
+.s1{stroke:#60a5fa}.s2{stroke:#f87171}.s3{stroke:#fbbf24}.s4{stroke:#34d399}
+}
+</style>
+<line class="ax" x1="62" y1="258" x2="510" y2="258"/>
+<line class="ax" x1="62" y1="22" x2="62" y2="258"/>
+<line class="gr" x1="62" y1="258.0" x2="510" y2="258.0"/>
+<text class="tx" x="54" y="262.0" text-anchor="end">0.00</text>
+<line class="gr" x1="62" y1="140.0" x2="510" y2="140.0"/>
+<text class="tx" x="54" y="144.0" text-anchor="end">0.36</text>
+<line class="gr" x1="62" y1="22.0" x2="510" y2="22.0"/>
+<text class="tx" x="54" y="26.0" text-anchor="end">0.71</text>
+<polyline class="s1" points="62.0,128.3 80.7,143.2 99.3,157.2 118.0,170.1 136.7,182.0 155.3,192.7 174.0,202.2 192.7,210.6 211.3,217.9 230.0,224.2 248.7,229.6 267.3,234.2 286.0,238.1 304.7,241.4 323.3,244.2 342.0,246.5 360.7,248.5 379.3,250.1 398.0,251.5 416.7,252.6 435.3,253.5 454.0,254.3 472.7,254.9 491.3,255.5 510.0,255.9" stroke-linejoin="round"/>
+<line class="s1" x1="524" y1="28" x2="542" y2="28"/>
+<text class="leg" x="548" y="32">强度 0.5</text>
+<polyline class="s2" points="62.0,39.5 80.7,46.0 99.3,52.7 118.0,59.5 136.7,66.5 155.3,73.5 174.0,80.6 192.7,87.8 211.3,94.9 230.0,102.1 248.7,109.2 267.3,116.2 286.0,123.2 304.7,130.1 323.3,136.8 342.0,143.3 360.7,149.7 379.3,155.9 398.0,161.9 416.7,167.7 435.3,173.2 454.0,178.6 472.7,183.7 491.3,188.5 510.0,193.1" stroke-dasharray="5 4" stroke-linejoin="round"/>
+<line class="s2" x1="524" y1="45" x2="542" y2="45" stroke-dasharray="5 4"/>
+<text class="leg" x="548" y="49">强度 1.5</text>
+<text class="tx" x="286.0" y="290" text-anchor="middle">伤害后小时数</text>
+<text class="tx" x="16" y="14">响应 R</text>
+</svg>
