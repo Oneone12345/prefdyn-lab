@@ -50,6 +50,10 @@ def _dump(rows, tag):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", default="auto", choices=["auto", "mock"])
     ap.add_argument("--repeats", type=int, default=3)
