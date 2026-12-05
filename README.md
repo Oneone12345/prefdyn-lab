@@ -143,7 +143,9 @@ reports/                Generated artefacts (committed, so results are readable 
 ## AI assistance
 
 This repository's code, experiments, documentation and figures were written largely by an AI
-assistant (Claude-based agent in WorkBuddy) under human direction. Precisely:
+assistant running inside WorkBuddy under human direction. Model identity is versioned, so it is
+recorded with a date rather than asserted as a permanent fact: **DeepSeek-V4.1-Flash, as of
+2026-12-05**. Precisely:
 
 - **Human**: chose the research direction, set constraints, granted publishing authority, and
   reviewed the claims at a summary level. No external human peer review took place.
