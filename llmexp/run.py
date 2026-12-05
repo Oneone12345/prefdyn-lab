@@ -30,6 +30,8 @@ def main():
     print(f"backend = {backend.name}")
     if args.backend == "mock":
         print("!! mock 后端的输出是写死的，只能验证管道，不能当证据。")
+        print("!! 文件名将强制加 MOCK_ 前缀，防止被当成真实结果提交。")
+        args.tag = "MOCK_" + args.tag
 
     rows = P.run_all(backend, seeds=args.seeds, n_harm=args.n_harm)
     summary = P.summarize(rows)

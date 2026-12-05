@@ -155,7 +155,8 @@ cd prefdyn-lab
 python run_all.py                      # 2 秒
 python -m unittest discover tests -v   # 13 项应全绿
 grep -rc "var(--" reports/*.svg        # 必须全 0
-grep -rn "定理" . --include=*.md       # 必须 0（已降级为"结构性质"）
+grep -rn "定理" . --include=*.md --exclude=PUBLISHING.md --exclude=AUDIT.md  # 必须 0
+# 注意：PUBLISHING.md 与 AUDIT.md 本身在讨论这个词，必须排除，否则自检永远失败
 grep -rn "REPLACE_" .                 # 只剩 CITATION.cff / LICENSE 的占位符
 ```
 

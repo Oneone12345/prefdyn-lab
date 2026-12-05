@@ -32,13 +32,27 @@ Five diagnostic tests, all **objective and automatable** — no human ratings, n
 ### The three zeros
 
 ```
-T1  marginal effect at N = k+1 :  0.000000
-T2  terminal difference A vs B :  0.000000
-T5  cross-axis slope           :  0.000000
+T1  marginal effect at N = k+1 :  0.000000   (homogeneous events only)
+T2  terminal difference A vs B :  0.000000   (unconditional)
+T5  cross-axis slope           :  0.000000   (retrieval; conditional on topic separation)
 ```
 
-These are not small numbers. They are **exact**, and they follow from the definition of
-top-k selection — not from any particular model, dataset, or hyperparameter.
+T2 is unconditional: a retrieval function's domain is (current set, query) — the write order is
+not in it, so any two paths with equal terminal sets must give equal output.
+
+The other two carry conditions, and the conditions are load-bearing:
+
+- **T1's exact zero holds only when events are homogeneous.** With identical text *and* identical
+  importance, the top‑k set stops changing at N = k. Add realistic importance jitter and the
+  saturation point moves to ≈24, marginal effects become small but **non-zero** (≈3.9e‑3 vs
+  ≈1.6e‑1 before), and R drifts 0.7768 → 0.7934 over 32 further events. Correct statement:
+  *marginal effect drops about two orders of magnitude beyond k, but is not zero unless
+  events are identical.*
+- **T5's slope depends on the perfect topic classifier** assumed in the baselines. Give the
+  baseline a realistic relevance signal and off-topic records can leak into the top‑k, which
+  changes the shape.
+
+`AUDIT.md` records how these numbers were obtained and what else is overstated.
 
 ## Quick start
 
@@ -107,6 +121,21 @@ llmexp/                 LLM behavioural protocol + pre-registration
 docs/report.zh.md       Full report (Chinese)
 reports/                Generated artefacts (committed, so results are readable without running)
 ```
+
+## AI assistance
+
+This repository's code, experiments, documentation and figures were written largely by an AI
+assistant (Claude-based agent in WorkBuddy) under human direction. Precisely:
+
+- **Human**: chose the research direction, set constraints, granted publishing authority, and
+  reviewed the claims at a summary level. No external human peer review took place.
+- **AI**: implemented the baselines and the dynamics model, designed the five diagnostics,
+  wrote all prose, generated the figures, and performed the adversarial self-audit in `AUDIT.md`.
+- **Not verified by any human**: the three citations marked "abstract-level" in `AUDIT.md` §H4,
+  and the faithfulness of the baseline implementations against the original authors' code.
+
+Cite the DOI with this in mind. If you need a preprint-grade artifact, the P0 items in `AUDIT.md`
+must be closed first.
 
 ## License
 
