@@ -99,9 +99,13 @@ structural.
 hypotheses, the measurement design, the validity gates, the pre-registered
 decision rules, and the three possible outcomes with what each would mean.
 
-Current status in one line: **P0 (minimal system) is done, P1 (real model) has
-produced no usable data yet** — the first 48-call run was invalidated by two
-design errors of my own, both now fixed.
+Current status in one line: **P0 done; P1 ran and its main hypothesis was
+falsified** — replies never grew colder (opening 3.93/3.87/3.93 with length held
+constant), what moves is how often the reply names the user's broken promise.
+
+P2 (`docs/P2_RESEARCH_PLAN.zh.md`) redesigns around the actual object: a
+relationship needs accumulation, repair and order, none of which a single-turn
+grid can measure. It replaces the 16 static cells with 8-turn sequences.
 
 ## LLM pilot (2026-12-05)
 
