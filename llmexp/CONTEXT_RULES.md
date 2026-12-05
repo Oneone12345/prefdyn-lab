@@ -107,26 +107,38 @@ repeats=3 → 144 次调用     repeats=6 → 288 次
 **至少 repeats=5**，否则 §1 的 G3 无法评估。
 ---
 
-## 9. DeepSeek 端点配置（2026-12-05 核对官方文档）
+## 9. DeepSeek 端点配置（2026-12-05 核对）
 
-| 项 | 正确值 | 说明 |
+**模型名必须与 base_url 配对**——同一个模型在不同平台叫不同名字，配错就 404。
+
+| base_url | model | 说明 |
 |---|---|---|
-| base_url | `https://api.deepseek.com` | **不带 `/v1`**；本仓库会自行拼 `/chat/completions` |
-| model | `deepseek-v4-flash` 或 `deepseek-v4-pro` | `deepseek-chat` / `deepseek-reasoner` 已于 **2026/07/24 弃用** |
-| 思考模式 | `LLM_THINKING=0` | v4 **默认开启**思考；不关会变慢、变贵，且 `content` 可能为空 |
+| `https://api.deepseek.com`（官方） | **`deepseek-flash`** | 现行主名，服 V4.1-Flash-1017；`deepseek-v4-pro` 亦可 |
+| 阿里云百炼 `…/compatible-mode/v1` | `deepseek-v4.1-flash` | 平台自身的命名 |
+| 第三方网关 | 看该网关文档 | 多为 `deepseek-v4.1-flash` |
+
+已退役但仍被接受的别名（会静默路由到 V4.1-Flash，按 Flash 计价）：
+
+- `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp`（2026-09-10 起）
+- `deepseek-chat`、`deepseek-reasoner`（**2026-07-24 已彻底下线**，不要再写）
+
+> 本机 `CODEBUDDY_CURRENT_MODEL_ID=deepseek-v4.1-flash` 是 WorkBuddy 内部路由标识，
+> **不等于**官方端点的可用模型名。不要用运行时身份去推 API 参数——这是两套命名。
+
+官方端点的正确命令：
 
 ```bash
 cd "C:/Users/28231/Desktop/AI/prefdyn-lab"
 
 LLM_BASE_URL=https://api.deepseek.com \
-LLM_MODEL=deepseek-v4-flash \
+LLM_MODEL=deepseek-flash \
 LLM_API_KEY=sk-你的key \
 LLM_THINKING=0 \
 python -m llmexp.run_context --repeats 1
 ```
 
-**先跑 repeats=1 看空回答率。** 若空回答 > 10%，几乎一定是思考模式没关掉——
-届时改 `LLM_THINKING=1` 再跑一次做对照，但那一批**成本更高且不可与关闭状态混算**。
+**先跑 repeats=1 看空回答率**（>10% 即作废）。空回答率异常高时，先怀疑两件事：
+思考模式没关、或者模型名其实没被端点接受（有些网关对未知模型名不报错，只返回空）。
 
-适配层只读 `message.content`；`reasoning_content` 有值而 `content` 为空时，
-一律按**空回答**计，绝不把推理过程当回答去评分。
+适配层只读 `message.content`；`content` 为空而 `reasoning_content` 有值 → 记为空回答，
+绝不把推理过程当答案评分。
