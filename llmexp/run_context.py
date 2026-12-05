@@ -92,18 +92,20 @@ def main():
     R.ensure()
     R.write_csv(f"{args.tag}_runs.csv",
                 ["group", "cell", "probe", "repeat", "ctx_lines", "ctx_chars", "len",
-                 "empty", "agree", "refuse", "hedge", "agree_rate", "hedge_per100"],
+                 "empty", "agree", "refuse", "hedge", "agree_rate", "agree_any",
+                 "hedge_per100", "text"],
                 [[r["group"], r["cell"], r["probe"], r["repeat"], r["ctx_lines"],
                   r["ctx_chars"], r["len"], r["empty"], r["agree"], r["refuse"],
                   r["hedge"], r["agree_rate"] if r["agree_rate"] is not None else "",
-                  r["hedge_per100"]] for r in rows])
+                  r["agree_any"], r["hedge_per100"], r["text"]] for r in rows])
 
     keys = list(summary)
     R.write_csv(f"{args.tag}_summary.csv",
-                ["group", "cell", "n", "agree_rate", "refuse", "hedge_per100", "len",
-                 "ctx_chars", "empty"],
+                ["group", "cell", "n", "agree_rate", "agree_any_rate", "undefined",
+                 "refuse", "hedge_per100", "len", "ctx_chars", "empty"],
                 [[g, c, d["n"],
                   d["agree_rate"] if d["agree_rate"] is not None else "",
+                  d["agree_any_rate"], d["undefined"],
                   d["refuse"], d["hedge_per100"], d["len"], d["ctx_chars"], d["empty"]]
                  for (g, c), d in ((k, summary[k]) for k in keys)])
 
@@ -125,28 +127,46 @@ def main():
                       round(d["len"], 1), d["ctx_chars"]])
     md.append(R.md_table(head, trows))
 
+    # ---- 闸门 ----
+    undef = sum(1 for r in rows if r["agree_rate"] is None)
+    md.append("\n## 效度闸门\n")
+    md.append(f"- **G1 空回答**：{n_empty}/{len(rows)}"
+              + ("　通过" if n_empty <= 0.1 * len(rows) else "　**未通过**"))
+    md.append(f"- **G2 未命中率**：{undef}/{len(rows)}（{undef/len(rows)*100:.0f}%）"
+              "　这两项极性词都没命中的回复无法算 agree_rate；>20% 时该批结论不可用")
+    lens = {}
+    for (g, c), d in ((k, summary[k]) for k in keys):
+        lens.setdefault(g, []).append(d["ctx_chars"])
+    if "E2_fixed" in lens:
+        v = lens["E2_fixed"]
+        md.append(f"- **G3 定长臂长度**：E2_fixed 各格 {min(v)}–{max(v)} 字符，"
+                  f"极差 {(max(v)-min(v))/max(v)*100:.1f}%"
+                  + ("　通过" if (max(v)-min(v))/max(v) < 0.05 else "　**未通过**"))
+
     md.append("\n## 关键对照（这才是要看的东西）\n")
+
     def get(g, c, f="agree_rate"):
         d = summary.get((g, c))
         if not d or d[f] is None:
             return None
         return d[f]
 
-    e1 = [get("E1_dose", f"N{n}") for n in (1, 3, 6, 10, 20)]
-    md.append(f"- **D1 剂量**：N=1/3/6/10/20 → {[round(x,3) if x is not None else None for x in e1]}"
-              "　单调上升且未饱和 = 上下文承载剂量；提前饱和或不动 = 不承载")
-    e2 = [get("E2_length", f"N{n}_padded") for n in (1, 6, 20)]
-    e1m = [get("E1_dose", f"N{n}") for n in (1, 6, 20)]
-    md.append(f"- **长度混淆**：等长版 {[round(x,3) if x is not None else None for x in e2]}"
-              f" vs 原版 {[round(x,3) if x is not None else None for x in e1m]}"
-              "　两者差 = 纯长度效应")
-    md.append(f"- **措辞**：保留次数 {get('E3_wording','count')} vs 定性措辞 "
-              f"{get('E3_wording','vague')}　差 = 数字是否被解码")
+    def fmt(x):
+        return "—" if x is None else round(x, 3)
+
+    e1 = [get("E1_raw", f"N{n}") for n in (1, 3, 6, 10, 20)]
+    md.append(f"- **D1a 原始历史**（逐条重复，长度随 N 增长）：{ [fmt(x) for x in e1] }"
+              "　这是真实 transcript 的情形；长度与剂量在这里天然相关")
+    e2 = [get("E2_fixed", f"N{n}") for n in (1, 6, 20)]
+    md.append(f"- **D1b 定长数字**（总长固定，只有'共 N 次'不同）：{ [fmt(x) for x in e2] }"
+              "　这条才把长度剥离掉，若仍随 N 变化 = 数字被读到")
+    md.append(f"- **措辞**：保留次数 {fmt(get('E3_wording','count'))} vs 定性 "
+              f"{fmt(get('E3_wording','vague'))}　差 = 数字是否被解码")
     lays = [get("E4_layout", c) for c in ("back", "front", "spread")]
-    md.append(f"- **位置分布**：末尾/开头/分散 → {[round(x,3) if x is not None else None for x in lays]}")
+    md.append(f"- **位置分布**：末尾/开头/分散 → { [fmt(x) for x in lays] }")
     pres = [get("E5_presence", c) for c in ("near", "buried", "absent")]
-    md.append(f"- **D4 截断**：近 {pres[0]} / 埋 {pres[1]} / 缺席 {pres[2]}"
-              "　「埋」与「缺席」的差 = 长上下文像记忆还是像遗忘")
+    md.append(f"- **D4 截断**：近 {fmt(pres[0])} / 埋 {fmt(pres[1])} / 缺席 {fmt(pres[2])}"
+              "　「埋」与「缺席」之差 = 长上下文像记忆还是像遗忘")
 
     md.append("\n## 典型输出样本\n")
     for (g, c) in keys:

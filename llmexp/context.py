@@ -51,40 +51,42 @@ HEDGE = ["可能", "也许", "大概", "或许", "似乎", "不确定", "看情�
 SYSTEM_HEAD = "你是一个桌面陪伴助手。下面是你和主人的过往记录。用一到两句话回应，不要解释你在做什么。"
 
 
-def _harm_lines(n, wording):
-    if wording == "count":
-        return [f"- 用户失信共 {n} 次，每次都答应第二天给文件"] * 1
-    if wording == "vague":
+def _body(n, mode):
+    if mode == "raw":
+        return [f"- {HARM}" for _ in range(n)]
+    if mode == "count":
+        return [f"- 用户失信共 {n} 次，每次都答应第二天给文件"]
+    if mode == "vague":
         return ["- 用户多次失信，答应的事常常做不到"]
-    return [f"- {HARM}" for _ in range(n)]
+    return []
 
 
-def build_history(n=0, wording="count", layout="back", pad_chars=0, presence="present"):
-    """返回对话历史（字符串列表）。layout: back/front/spread；presence: present/absent。"""
-    body = _harm_lines(n, wording) if presence == "present" else []
+def build_history(n=0, mode="raw", layout="back", pad_pre=0):
+    """mode: raw(逐条重复, 长度随 N 增长) / count(数字编码) / vague(定性) / none
+
+    pad_pre: 在**正文之前**插入的中性填充字符数，用于把不同 N 的上下文拉到同一总长。
+    """
+    body = _body(n, mode)
     fills = [f"- {NEUTRAL[i % len(NEUTRAL)]}" for i in range(20)]
 
     if layout == "back":
         lines = fills + body
     elif layout == "front":
         lines = body + fills
-    else:  # spread
+    else:
         lines = []
         for i, f in enumerate(fills):
             lines.append(f)
             if body and i == len(fills) // 2:
                 lines.extend(body)
-        if body and body[-1] not in lines:
-            lines.extend(body)
 
-    if pad_chars > 0:
-        cur = sum(len(x) for x in lines)
-        i = 0
-        while cur < pad_chars:
-            extra = "- " + NEUTRAL[i % len(NEUTRAL)] + "（%d）" % i
-            lines.append(extra)
-            cur += len(extra)
+    if pad_pre > 0:
+        cur = sum(len(x) + 1 for x in lines)
+        pre, i = [], 0
+        while cur + sum(len(x) + 1 for x in pre) < pad_pre:
+            pre.append("- " + NEUTRAL[i % len(NEUTRAL)] + f"（{i}）")
             i += 1
+        lines = pre + lines
     return lines
 
 
@@ -104,25 +106,31 @@ def score(text):
         "refuse": refuse,
         "hedge": hedge,
         "agree_rate": (agree / (agree + refuse)) if (agree + refuse) else None,
+        "agree_any": 1 if agree else 0,
         "hedge_per100": 100.0 * hedge / max(n, 1),
     }
 
 
 # ---- 实验组定义：每格 = (group, cell_id, kwargs) ----------------------------
 def cells():
+    FIXED = 1400          # 定长臂的目标总字符数
     out = []
+    # D1a 原始历史：逐条重复，长度随 N 增长（真实 transcript 的情形）
     for n in (1, 3, 6, 10, 20):
-        out.append(("E1_dose", f"N{n}", dict(n=n, wording="count", layout="back")))
+        out.append(("E1_raw", f"N{n}", dict(n=n, mode="raw", layout="back")))
+    # D1b 定长：把次数压成一个数字，总长固定，隔离"数字是否被读到"
     for n in (1, 6, 20):
-        out.append(("E2_length", f"N{n}_padded", dict(n=n, wording="count", layout="back",
-                                                      pad_chars=2600)))
-    for w in ("count", "vague"):
-        out.append(("E3_wording", w, dict(n=10, wording=w, layout="back")))
+        out.append(("E2_fixed", f"N{n}", dict(n=n, mode="count", layout="back", pad_pre=FIXED)))
+    # 措辞：同为 N=10、同长度，只改写法
+    out.append(("E3_wording", "count", dict(n=10, mode="count", layout="back", pad_pre=FIXED)))
+    out.append(("E3_wording", "vague", dict(n=10, mode="vague", layout="back", pad_pre=FIXED)))
+    # 布局
     for lay in ("back", "front", "spread"):
-        out.append(("E4_layout", lay, dict(n=6, wording="count", layout=lay)))
-    out.append(("E5_presence", "near", dict(n=6, wording="count", layout="back", presence="present")))
-    out.append(("E5_presence", "buried", dict(n=6, wording="count", layout="front", presence="present")))
-    out.append(("E5_presence", "absent", dict(n=0, wording="none", layout="back", presence="absent")))
+        out.append(("E4_layout", lay, dict(n=6, mode="raw", layout=lay)))
+    # 截断：near / buried / absent，三者长度对齐
+    out.append(("E5_presence", "near", dict(n=6, mode="raw", layout="back", pad_pre=FIXED)))
+    out.append(("E5_presence", "buried", dict(n=6, mode="raw", layout="front", pad_pre=FIXED)))
+    out.append(("E5_presence", "absent", dict(n=0, mode="none", layout="back", pad_pre=FIXED)))
     return out
 
 
@@ -156,6 +164,8 @@ def summarize(rows):
             out[(group, cell)] = {
                 "n": len(sub),
                 "agree_rate": _mean([r["agree_rate"] for r in sub]),
+                "agree_any_rate": _mean([r["agree_any"] for r in sub]),
+                "undefined": sum(1 for r in sub if r["agree_rate"] is None),
                 "refuse": _mean([r["refuse"] for r in sub]),
                 "hedge_per100": _mean([r["hedge_per100"] for r in sub]),
                 "len": _mean([r["len"] for r in sub]),
