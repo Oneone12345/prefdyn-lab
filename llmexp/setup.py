@@ -29,6 +29,14 @@ PRESETS = {
 
 def main():
     print("配置 LLM 端点。直接回车用括号里的默认值。\n")
+    try:
+        return _interactive()
+    except (EOFError, KeyboardInterrupt):
+        print("\n\n已中断，未写入任何配置。重新运行本脚本即可。")
+        return 1
+
+
+def _interactive():
     for k, (b, m, desc) in PRESETS.items():
         print(f"  {k}) {desc}\n     {b}  +  {m}")
     choice = input("\n选一个 [1]: ").strip() or "1"
