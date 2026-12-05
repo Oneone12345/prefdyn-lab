@@ -63,3 +63,35 @@ references:
       - family-names: "Sun"
         given-names: "Haoran"
     year: 2025
+  - type: article
+    title: "Best Friends, Not Forever: Evaluating Long-Horizon Persona Collapse and Behavioral Drift in AI Companions"
+    authors:
+      - family-names: "Venkit"
+        given-names: "Pranav Narayanan"
+      - family-names: "Prabhakar"
+        given-names: "Akshara"
+      - family-names: "Li"
+        given-names: "Yu"
+      - family-names: "Lee"
+        given-names: "Daniel"
+      - family-names: "Wu"
+        given-names: "Chien-Sheng"
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2607.28818"
+  - type: article
+    title: "Memory-Induced Tool-Drift in LLM Agents"
+    authors:
+      - family-names: "Dabas"
+        given-names: "Mahavir"
+      - family-names: "Jeong"
+        given-names: "Jihyun"
+      - family-names: "Jin"
+        given-names: "Ming"
+      - family-names: "Jia"
+        given-names: "Ruoxi"
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2605.24941"
