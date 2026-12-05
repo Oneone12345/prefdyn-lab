@@ -19,6 +19,56 @@ from prefdyn import report as R
 
 
 
+
+def _manifest(backend, args, rows):
+    """运行清单：让第三方能判断"这批数据是在什么条件下产生的"。"""
+    import hashlib
+    import json
+    import platform
+    import subprocess
+    import time
+
+    def sha(path):
+        try:
+            with open(path, "rb") as f:
+                return hashlib.sha256(f.read()).hexdigest()[:12]
+        except Exception:
+            return None
+
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                                capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception:
+        commit = None
+
+    host = ""
+    try:
+        host = backend.base_url.split("//")[-1].split("/")[0]
+    except Exception:
+        pass
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return {
+        "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "commit": commit,
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "backend": getattr(backend, "name", "?"),
+        "model": getattr(backend, "model", "?"),
+        "host": host,
+        "thinking": os.environ.get("LLM_THINKING") or getattr(backend, "thinking_pref", None),
+        "repeats": args.repeats,
+        "observations": len(rows),
+        "empty": sum(r["empty"] for r in rows),
+        "code_sha256_12": {
+            "context.py": sha(os.path.join(root, "llmexp", "context.py")),
+            "adapter.py": sha(os.path.join(root, "llmexp", "adapter.py")),
+            "run_context.py": sha(os.path.join(root, "llmexp", "run_context.py")),
+            "CONTEXT_RULES.md": sha(os.path.join(root, "llmexp", "CONTEXT_RULES.md")),
+        },
+    }
+
+
 def _explain(e, done, total):
     """把 HTTP 错误翻译成一句能动手的话。"""
     msg = str(e)
@@ -109,8 +159,16 @@ def main():
                   d["refuse"], d["hedge_per100"], d["len"], d["ctx_chars"], d["empty"]]
                  for (g, c), d in ((k, summary[k]) for k in keys)])
 
+    import json as _json
+    man = _manifest(backend, args, rows)
+    with open(os.path.join(R.OUT, f"{args.tag}_manifest.json"), "w", encoding="utf-8") as f:
+        _json.dump(man, f, ensure_ascii=False, indent=2)
+
     n_empty = sum(r["empty"] for r in rows)
     md = [f"# 上下文动力学测量（backend={backend.name}）\n"]
+    md.append(f"commit `{man['commit']}` · python {man['python']} · "
+              f"model `{man['model']}` @ `{man['host']}` · thinking={man['thinking']} · "
+              f"repeats={man['repeats']} · utc {man['utc']}\n")
     if args.backend == "mock":
         md.append("> **mock 后端，输出是合成的，只能验证管道。**\n")
     md.append(f"repeats={args.repeats}，格数={len(keys)}，总观测={len(rows)}，"
