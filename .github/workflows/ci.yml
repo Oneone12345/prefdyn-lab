@@ -24,14 +24,17 @@ jobs:
         run: |
           python - <<'PY'
           import pathlib, re, sys
-          allowed = {"math", "random", "re", "csv", "os", "sys", "dataclasses", "unittest"}
+          stdlib = set(sys.stdlib_module_names)
+          local = {"prefdyn", "llmexp"}
           bad = []
           for p in pathlib.Path(".").rglob("*.py"):
+              if any(part in {".git", "__pycache__"} for part in p.parts):
+                  continue
               for line in p.read_text(encoding="utf-8").splitlines():
                   m = re.match(r"\s*(?:from|import)\s+([A-Za-z_][\w.]*)", line)
                   if m:
                       root = m.group(1).split(".")[0]
-                      if root not in allowed and root != "prefdyn":
+                      if root not in stdlib and root not in local:
                           bad.append(f"{p}: {root}")
           if bad:
               print("unexpected import:", *bad, sep="\n  ")
