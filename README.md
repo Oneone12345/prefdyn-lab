@@ -24,7 +24,7 @@ Five diagnostic tests, all **objective and automatable** — no human ratings, n
 | Test | Question | Retrieval baseline | Dynamics model |
 |---|---|---|---|
 | **T1** dose | Does the N-th identical event still matter? | **saturates exactly at N = k** | marginal effect stays > 0 |
-| **T2** path | Does the order of events matter? | **always 0.000000** | 0.074 |
+| **T2** path | Does the order of events matter? | **0.000000** (0.121 under `GA_SHIPPED`) | 0.074 |
 | **T3** recovery | Does a heavier injury take longer to heal? | half-life constant (33.27 h) | 6.08 h → 23.36 h |
 | **T4** repair | Does "we made up" undo anything? | **benefit ≡ 0**; the note only occupies a slot | permanent reduction in damage |
 | **T5** generalization | Does harm on one axis spill onto neighbours with a gradient? | slope 0 (nothing retrieved) | slope **−0.56** |
@@ -83,6 +83,9 @@ with that condition.
 - **Generative Agents** (Park et al., 2023): `(recency + importance + relevance) / 3`, `recency = 0.995^hours`
 - **MemoryBank** (Zhong et al., 2024): Ebbinghaus retention `R = exp(-t/S)`, `S = 1 + access_count`
 - **Plain top-k**: relevance only
+- **`GA_SHIPPED`**: the official Generative Agents scoring as shipped (`gw=[0.5,3,2]`, index-based
+  recency, min-max normalisation). It is included so the claim "our conclusions survive the real
+  implementation" can be checked rather than asserted: T1 and T5 are unchanged under it, T2 is not.
 
 `relevance` uses a **perfect topic classifier** (same-axis → high relevance), not crude
 string similarity. Giving the baseline a *better* relevance signal than the proposed model

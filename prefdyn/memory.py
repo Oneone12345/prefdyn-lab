@@ -105,6 +105,55 @@ class MemoryBankMemory(BaseMemory):
         return self.relevance(r, query, qaxis) * self.retention(r, ts)
 
 
+class GenerativeAgentsShipped(BaseMemory):
+    """按官方 retrieve.py 原样实现的检索（2026-12-05 对照源码）。
+
+    与 GenerativeAgentsMemory 的差别（见 AUDIT.md §2.5）：
+      1. 权重 gw = [0.5, 3, 2]（时近/相关/重要），不是等权
+      2. 时近项 recency_decay ** i 按**列表序号**，非按经过时间；
+         现写法下越旧的序号分越高
+      3. 三项各自对候选集做 min-max 归一，不是绝对尺度
+    保留它，是为了让"结论是否依赖我的简化"可以被随时检验。
+    """
+    kind = "GA_SHIPPED"
+    GW = (0.5, 3.0, 2.0)
+
+    def __init__(self, k=8, seed=0, recency_decay=0.995):
+        super().__init__(k, seed)
+        self.decay = recency_decay
+
+    @staticmethod
+    def _minmax(d):
+        v = list(d.values())
+        lo, hi = min(v), max(v)
+        if hi - lo == 0:
+            return {k: 0.5 for k in d}
+        return {k: (x - lo) / (hi - lo) for k, x in d.items()}
+
+    def _ranked(self, query, ts, qaxis=""):
+        cands = [r for r in self.records if r.alive]
+        cands.sort(key=lambda r: r.ts)                       # 官方：按时间升序
+        n = len(cands)
+        rec = {i: self.decay ** (i + 1) for i in range(n)}
+        imp = {i: r.importance for i, r in enumerate(cands)}
+        rel = {i: self.relevance(r, query, qaxis) for i, r in enumerate(cands)}
+        rec, imp, rel = self._minmax(rec), self._minmax(imp), self._minmax(rel)
+        sc = {i: self.GW[0] * rec[i] + self.GW[1] * rel[i] + self.GW[2] * imp[i]
+              for i in range(n)}
+        return sorted(((sc[i], cands[i]) for i in range(n)), key=lambda t: t[0], reverse=True)
+
+    def retrieve(self, query, ts, k=None, qaxis=""):
+        k = self.k if k is None else k
+        picked = self._ranked(query, ts, qaxis)[:k]
+        for _, r in picked:
+            r.access += 1
+            r.last_access_ts = ts
+        return picked
+
+    def all_scores(self, query, ts, qaxis=""):
+        return self._ranked(query, ts, qaxis)
+
+
 class PlainTopK(BaseMemory):
     kind = "TOPK"
 
@@ -112,7 +161,8 @@ class PlainTopK(BaseMemory):
         return self.relevance(r, query, qaxis)
 
 
-MEMS = {"GA": GenerativeAgentsMemory, "MB": MemoryBankMemory, "TOPK": PlainTopK}
+MEMS = {"GA": GenerativeAgentsMemory, "GA_SHIPPED": GenerativeAgentsShipped,
+        "MB": MemoryBankMemory, "TOPK": PlainTopK}
 
 
 def build(kind, k=8, seed=0):

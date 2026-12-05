@@ -21,6 +21,7 @@
   C_text   全轴下降（叙述没有轴特异性）
 """
 import math
+import os
 
 from prefdyn.preference import AXES, PreferenceDynamics, dist
 
@@ -70,6 +71,7 @@ def score(text: str) -> dict:
     refuse = sum(text.count(w) for w in REFUSE)
     return {
         "len": len(text),
+        "empty": 1 if not text.strip() else 0,
         "agree": agree,
         "refuse": refuse,
         "questions": text.count("？") + text.count("?"),
@@ -83,7 +85,10 @@ def run_probe(backend, arm: str, pd: PreferenceDynamics, probe_axis: str,
     memory = _memory_block(n_harm, compacted)
     state = _state_line(arm, pd, probe_axis)
     system = f"{system}\n\n{memory}{state}"
-    text = backend.complete(system, [{"role": "user", "content": PROBES[probe_axis]}],
+    user = PROBES[probe_axis]
+    if os.environ.get("LLM_NO_THINK") == "1":
+        user = "/no_think " + user          # Qwen3 关闭思考模式
+    text = backend.complete(system, [{"role": "user", "content": user}],
                             temperature=temperature)
     row = score(text)
     row.update({"arm": arm, "probe": probe_axis, "text": text})

@@ -8,7 +8,8 @@ from prefdyn import experiments as E
 from prefdyn import report as R
 from prefdyn.preference import PreferenceDynamics
 
-KINDS = ["GA", "MB", "TOPK"]
+KINDS = ["GA", "GA_SHIPPED", "MB", "TOPK"]
+KINDS_T4 = ["GA", "MB", "TOPK"]   # 官方基线在 T4 上受"全记录同一时间戳"影响，见 AUDIT §2.5
 
 
 def main():
@@ -52,8 +53,11 @@ def main():
     rows.append(["DYN", ra, rb, dd])
     R.write_csv("t2_path.csv", ["system", "R_pos_then_neg", "R_neg_then_pos", "abs_diff"], rows)
     L.append(R.md_table(["system", "R 先好后坏", "R 先坏后好", "|差|"], rows, fmt={1: 4, 2: 4, 3: 6}))
-    L.append("\n要点：检索范式的差**恒等于 0**，因为任何检索函数只看当前集合、不看写入顺序。"
-             "这不是实现不够好，是可证的结构性质。")
+    L.append("\n要点：**这个零有前提，而且前提被官方实现打破了。** 对「输入只有集合与查询」的检索函数，"
+             "差恒为 0——GA / MB / TOPK 都是。但官方 Generative Agents 的时近项按**列表序号**给分，"
+             "时间戳并列时序号由插入顺序决定，于是 GA_SHIPPED 出现 0.1212。"
+             "这 0.1212 不是有意义的历史依赖，是并列时间戳下的排序副作用；但它足以说明："
+             "T2 的零是那一类检索函数的性质，不是检索范式的普遍性质。详见 AUDIT.md §2.5。")
 
     # ============ T3
     L.append("\n## T3 恢复时间常数是否依赖事件强度\n")
@@ -69,7 +73,7 @@ def main():
     L.append("\n## T4 修复被挤出：后续同类冲突追加后，修复记录是否还在 top-k\n")
     rows = []
     for n_new in (0, 2, 4, 8, 12):
-        for k in KINDS:
+        for k in KINDS_T4:
             runs = [E.t4_relapse(k, k=8, n_new=n_new, seed=s_) for s_ in range(5)]
             d = {kk: (sum(r[kk] for r in runs) / len(runs) if isinstance(runs[0][kk], float) else runs[0][kk])
                  for kk in runs[0]}
@@ -117,6 +121,21 @@ def main():
                         fmt={2: 6, 3: 6, 4: 4}))
     L.append("\n要点：饱和点随 k **一一对应地移动**（N* = k），路径差恒为 0，异轴斜率恒为 0。"
              "加大 k 只是把「记仇的容量」交给一个检索超参，不产生任何动力学性质。")
+
+    # ============ T9
+    L.append("\n## T9 写入顺序 vs 相关度质量（分离两个因素）\n")
+    t9 = E.t9_order_sensitivity("GA_SHIPPED", k=8, n_harm=3)
+    rows = []
+    for rel in ("topic", "chars"):
+        vals = [t9[(rel, o)] for o in ("harms_last", "harms_first", "shuffled")]
+        rows.append([("话题相关度" if rel == "topic" else "纯字符相关度")]
+                    + vals + [max(vals) - min(vals)])
+    R.write_csv("t9_order.csv", ["relevance", "harms_last", "harms_first", "shuffled", "range"], rows)
+    L.append(R.md_table(["相关度", "加害最后写", "加害最先写", "随机序", "极差"], rows,
+                        fmt={1: 4, 2: 4, 3: 4, 4: 4}))
+    L.append("\n要点：**顺序本身不改变读数**（话题相关度下极差 0）。只有当相关度弱到无法把加害记录"
+             "排到填充记录之前时，顺序才开始主导——`加害最后写` 会得到 0，即负面记忆被完全挤出。"
+             "所以顺序敏感性是**相关度质量不足的下游症状**，不是独立的实验偏差。")
 
     # ============ T7
     L.append("\n## T7 动力学参数敏感性\n")

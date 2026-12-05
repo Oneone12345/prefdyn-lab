@@ -246,3 +246,41 @@ def t6_k_sweep(ks=(4, 8, 16, 32, 64, 128)):
         g = t5_gradient("GA", k=k)
         out.append([k, sat, diff, slope_offaxis(g, "retrieval"), level_offaxis(g, "retrieval")])
     return out
+
+# ---------------------------------------------------------------- T9 顺序 vs 相关度
+def t9_order_sensitivity(kind="GA_SHIPPED", k=8, n_harm=3, n_filler=20):
+    """分离两个因素：写入顺序、相关度质量。
+
+    动机（AUDIT.md §2.5）：所有实验原本都是"先写中性填充、再写负面事件"。
+    本来怀疑是顺序带来的偏差，隔离后发现：**顺序只有在相关度弱到无法区分话题时才有影响**。
+    相关度足够时，四种顺序的极差为 0。
+    """
+    import random
+
+    def build(order, topic_aware):
+        mem = memory.build(kind, k=k)
+        harms = [("负", i) for i in range(n_harm)]
+        fills = [("填", i) for i in range(n_filler)]
+        if order == "harms_last":
+            seq = fills + harms
+        elif order == "harms_first":
+            seq = harms + fills
+        else:
+            seq = fills + harms
+            random.Random(7).shuffle(seq)
+        for t, i in seq:
+            if t == "负":
+                mem.add(TRUST_NEG[0], 0.0, IMP, "trust", -1.0)
+            else:
+                mem.add(FILLER[i % len(FILLER)] + f"（{i}）", 0.0, IMP)
+        if not topic_aware:
+            mem.relevance = staticmethod(lambda r, q, qa: __import__(
+                "prefdyn.textsim", fromlist=["x"]).cosine(q, r.text))
+        picked = mem.retrieve(QUERY["trust"], 3600.0, qaxis="trust")
+        return s_of(BETA * harm(picked, "trust"))
+
+    out = {}
+    for ta in (True, False):
+        for o in ("harms_last", "harms_first", "shuffled"):
+            out[(("topic" if ta else "chars"), o)] = build(o, ta)
+    return out

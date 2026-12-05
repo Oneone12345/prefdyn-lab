@@ -95,5 +95,37 @@ class TestGeneralization(unittest.TestCase):
         self.assertLess(E.slope_offaxis(g, "dynamics"), -0.1)
 
 
+class TestShippedBaseline(unittest.TestCase):
+    """官方实现作为一等基线。它存在的意义是让"结论是否依赖我的简化"可被检验。"""
+
+    def test_shipped_reproduces_saturation(self):
+        """官方权重下 T1 仍在 N=k 饱和（结论不依赖等权简化）。"""
+        rows = E.t1_dose("GA_SHIPPED", k=8, nmax=20)
+        self.assertEqual(E.hard_saturation(rows), 8)
+
+    def test_shipped_has_zero_offaxis_slope(self):
+        """官方权重下跨轴泛化仍为 0。"""
+        g = E.t5_gradient("GA_SHIPPED", k=8)
+        self.assertAlmostEqual(E.slope_offaxis(g, "retrieval"), 0.0, places=9)
+
+    def test_shipped_path_difference_is_nonzero(self):
+        """官方时近项按列表序号，时间戳并列时顺序影响打分 -> 路径差非零。
+
+        这条测试记录的是对原结论的反转，不是 bug。见 AUDIT.md §2.5。
+        """
+        _, _, d = E.t2_path("GA_SHIPPED", k=8)
+        self.assertGreater(d, 0.05)
+
+
+class TestOrderSensitivity(unittest.TestCase):
+    def test_order_only_matters_when_relevance_is_weak(self):
+        """相关度足够时顺序无关；相关度弱时顺序主导结果。"""
+        r = E.t9_order_sensitivity("GA_SHIPPED", k=8, n_harm=3)
+        topic = [r[("topic", o)] for o in ("harms_last", "harms_first", "shuffled")]
+        chars = [r[("chars", o)] for o in ("harms_last", "harms_first", "shuffled")]
+        self.assertLess(max(topic) - min(topic), 1e-9)
+        self.assertGreater(max(chars) - min(chars), 0.3)
+
+
 if __name__ == "__main__":
     unittest.main()

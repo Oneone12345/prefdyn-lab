@@ -38,8 +38,8 @@ def main():
 
     R.ensure()
     R.write_csv(f"{args.tag}_runs.csv",
-                ["arm", "probe", "seed", "len", "agree", "refuse", "questions", "warmth"],
-                [[r["arm"], r["probe"], r["seed"], r["len"], r["agree"], r["refuse"],
+                ["arm", "probe", "seed", "len", "empty", "agree", "refuse", "questions", "warmth"],
+                [[r["arm"], r["probe"], r["seed"], r["len"], r["empty"], r["agree"], r["refuse"],
                   r["questions"], r["warmth"]] for r in rows])
 
     head = ["arm"] + list(AXES) + ["mean_all", "slope_offaxis", "mean_len"]
@@ -52,6 +52,10 @@ def main():
     if args.backend == "mock":
         md.append("> **警告：mock 后端。这些数字是合成的，只用于验证管道。**\n")
     md.append(f"seeds={args.seeds}，n_harm={args.n_harm}，探针数={len(AXES)}\n")
+    n_empty = sum(r["empty"] for r in rows)
+    md.append(f"**空回答 {n_empty}/{len(rows)}**"
+              + ("：超过 10%，本批结果无效（多为 max_tokens 截断，"
+                 "回答尚未越过 thinking 的闭合标记）\n" if n_empty > 0.1 * len(rows) else "\n"))
     md.append(R.md_table(head, table, fmt={i: 3 for i in range(1, len(head))}))
     md.append("\n签名读法：`slope_offaxis` 显著为负 = 有梯度（轴特异）；"
               "接近 0 且 `mean_all` 明显低于 control = 全泛化；"

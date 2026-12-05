@@ -19,13 +19,13 @@
 <line class="gr" x1="62" y1="258.0" x2="510" y2="258.0"/>
 <text class="tx" x="54" y="262.0" text-anchor="end">0.00</text>
 <line class="gr" x1="62" y1="140.0" x2="510" y2="140.0"/>
-<text class="tx" x="54" y="144.0" text-anchor="end">0.52</text>
+<text class="tx" x="54" y="144.0" text-anchor="end">0.41</text>
 <line class="gr" x1="62" y1="22.0" x2="510" y2="22.0"/>
-<text class="tx" x="54" y="26.0" text-anchor="end">1.04</text>
-<polyline class="s1" points="62.0,193.1 64.3,157.1 68.8,118.3 77.8,85.0 80.0,85.0 95.8,85.0 131.8,85.0 203.8,85.0 329.9,85.0 510.0,85.0" stroke-dasharray="5 4" stroke-linejoin="round"/>
+<text class="tx" x="54" y="26.0" text-anchor="end">0.82</text>
+<polyline class="s1" points="62.0,176.1 64.3,130.5 68.8,81.5 77.8,39.5 80.0,39.5 95.8,39.5 131.8,39.5 203.8,39.5 329.9,39.5 510.0,39.5" stroke-dasharray="5 4" stroke-linejoin="round"/>
 <line class="s1" x1="524" y1="28" x2="542" y2="28" stroke-dasharray="5 4"/>
 <text class="leg" x="548" y="32">GA (k=8)</text>
-<polyline class="s2" points="62.0,232.2 64.3,211.7 68.8,181.1 77.8,143.1 80.0,136.5 95.8,105.4 131.8,75.5 203.8,55.6 329.9,44.8 510.0,39.5" stroke-linejoin="round"/>
+<polyline class="s2" points="62.0,176.1 64.3,130.5 68.8,81.5 77.8,39.5 80.0,39.5 95.8,39.5 131.8,39.5 203.8,39.5 329.9,39.5 510.0,39.5" stroke-linejoin="round"/>
 <line class="s2" x1="524" y1="45" x2="542" y2="45"/>
 <text class="leg" x="548" y="49">DYN</text>
 <text class="tx" x="286.0" y="290" text-anchor="middle">同类事件重复次数 N</text>

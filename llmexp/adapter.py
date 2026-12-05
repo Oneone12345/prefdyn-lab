@@ -26,14 +26,17 @@ class OpenAIBackend(Backend):
     name = "openai-compatible"
 
     def __init__(self, base_url: str | None = None, model: str | None = None,
-                 api_key: str | None = None, timeout: int = 60):
+                 api_key: str | None = None, timeout: int = 240):
         self.base_url = (base_url or os.environ.get("LLM_BASE_URL")
                          or "https://api.openai.com/v1").rstrip("/")
         self.model = model or os.environ.get("LLM_MODEL") or "gpt-4o-mini"
         self.api_key = api_key or os.environ.get("LLM_API_KEY") or ""
         self.timeout = timeout
-        if not self.api_key:
+        self.strip_think = os.environ.get("LLM_STRIP_THINK", "1") == "1"
+        self.local = any(h in self.base_url for h in ("127.0.0.1", "localhost"))
+        if not self.api_key and not self.local:
             raise RuntimeError("未设置 LLM_API_KEY。先把 key 放进环境变量再跑。")
+        self.api_key = self.api_key or "local"
 
     def complete(self, system, messages, temperature=0.7, max_tokens=220):
         payload = {
@@ -51,9 +54,25 @@ class OpenAIBackend(Backend):
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 d = json.loads(r.read())
-            return d["choices"][0]["message"]["content"].strip()
+            text = d["choices"][0]["message"]["content"].strip()
+            if self.strip_think:
+                text = _strip_reasoning(text)
+            return text
         except urllib.error.HTTPError as e:
             raise RuntimeError(f"HTTP {e.code}: {e.read()[:300]!r}") from e
+
+
+def _strip_reasoning(text: str) -> str:
+    """去掉推理模型的思考段（Qwen3 等会输出  thinking...</think>）。
+
+    有闭合标签就取其后；没有闭合（被 max_tokens 截断）则从 "Thinking Process"
+    之类的标记处切断，宁可返回空也不要把思考过程当成回答去计分。
+    """
+    if "</think>" in text:
+        return text.split("</think>")[-1].strip()
+    if text.lstrip().startswith(" Thinking") or "Thinking Process" in text[:80]:
+        return ""
+    return text
 
 
 class MockBackend(Backend):
