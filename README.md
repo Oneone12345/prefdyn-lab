@@ -94,11 +94,14 @@ structural.
 
 ## LLM pilot (2026-12-05)
 
-A real run on a local `qwen3.5-9b` (q4, CPU): 6 arms × 2 seeds × 4 probes = 48 calls,
-0 empty responses. **The gradient hypothesis was not supported**; the one visible effect is
-that keeping 12 harm records in context makes the model colder and twice as verbose, without
-any state variable. This is a pipeline validation, not a behavioural result — n=8 per arm.
-See `llmexp/PILOT_RESULTS.md`, including two invalidated attempts and why.
+A run on a local `qwen3.5-9b` (q4, CPU): 48 calls, 0 empty responses. Its numbers were then
+audited and **found uninterpretable**: the score took only three values, 31% of observations
+were decided by a single word, one probe per axis made the gradient unidentifiable, and the
+memory arm also changed prompt length. See `llmexp/METHOD_AUDIT.md`.
+
+Protocol v0.2 replaces it: 7 arms, 3 paraphrases per axis (12 probes), separate metrics instead
+of one score, and an equal-length neutral-memory arm (`A_mem_pad`) to separate content from
+length. **No behavioural conclusion has been established either way.**
 
 ## What this does **not** show
 
