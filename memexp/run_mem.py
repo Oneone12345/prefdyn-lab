@@ -9,7 +9,8 @@
 """
 import argparse, csv, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from memexp import core as M
+import importlib
+from memexp import core as _basic
 from llmexp.adapter import build_backend
 from prefdyn import report as R
 
@@ -18,14 +19,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", default="auto", choices=["auto", "mock"])
     ap.add_argument("--users", type=int, default=20)
+    ap.add_argument("--profile", default="basic", choices=["basic", "hard"],
+                    help="basic=8–10 条事实；hard=25 条 + 两条干扰项")
     ap.add_argument("--conds", default="none,text,struct")
     ap.add_argument("--tag", default="mem")
     args = ap.parse_args()
 
+    M = _basic if args.profile == "basic" else importlib.import_module("memexp.core25")
     b = build_backend(args.backend)
     conds = [c for c in args.conds.split(",") if c]
     users = M.build_users(args.users)
-    print(f"backend={b.name} | 用户={len(users)} | 条件={conds} "
+    print(f"profile={args.profile} | backend={b.name} | 用户={len(users)} | 条件={conds} "
           f"| 预计 {len(conds)*len(users)*len(M.SESSIONS)} 次调用")
 
     rows = []
