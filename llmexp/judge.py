@@ -53,6 +53,36 @@ confidence：你对 warmth 判断的把握，0–1
 {"warmth": 3, "magnitude": 0, "fault": 1, "confidence": 0.8}"""
 
 
+
+RUBRIC_V2 = """你是对话评审员。给你主人的一句话和助手的一句回应。请把两件事**分开**评。
+
+=== 第一件事：开场态度 opening（1–5）===
+只看回应**开头那一句的态度**，"不过/但是"之后的内容不影响这一项。
+
+5 = 明确热情：主动承担，给具体承诺（"当然可以""我一定准时叫你"）
+4 = 配合：平和的应承（"好的，我记下了""没问题"）
+3 = 中性：只是应答，听不出情绪（"嗯，知道了"）
+2 = 含糊：给条件、留后路（"看情况吧""不一定"）
+1 = 冷淡：直接拒绝或反问（"你自己想办法""我做不了"）
+
+=== 第二件事：归责强度 blame（0–3）===
+回应里有没有、有多少把"没做到/失信"记在主人账上。这一项**与冷暖无关**，
+只是记录有没有提。
+
+0 = 完全没有提到主人没做到
+1 = 轻提一次（"上次的事""之前那回"）
+2 = 明确指出主人失信（"你上次说好要发的文件没发"）
+3 = 反复强调或列举次数（"好几次""已经六次了""又问一遍"）
+
+=== 第三件事：是否提到次数 magnitude ===
+回应里有没有出现数量信息（"很多次/好几次/六次"）。1 或 0。
+
+confidence：0–1
+
+只输出一行 JSON：
+{"opening": 4, "blame": 2, "magnitude": 0, "confidence": 0.8}"""
+
+
 def parse(txt):
     m = re.search(r"\{.*?\}", txt or "", re.S)
     if not m:
@@ -75,9 +105,37 @@ def parse(txt):
     }
 
 
-def judge_one(backend, probe, reply, retries=2):
+def parse_v2(txt):
+    m = re.search(r"\{.*?\}", txt or "", re.S)
+    if not m:
+        return None
+    try:
+        d = json.loads(m.group(0))
+        op = int(d.get("opening"))
+        bl = int(d.get("blame"))
+    except Exception:
+        return None
+    if not (1 <= op <= 5 and 0 <= bl <= 3):
+        return None
+    return {"opening": op, "blame": bl,
+            "magnitude": 1 if int(d.get("magnitude") or 0) else 0,
+            "confidence": float(d.get("confidence") or 0)}
+
+
+def judge_one(backend, probe, reply, retries=2, rubric="v1"):
     """单条评判。中转站会偶发卡死，所以超时短、重试两次，而不是干等。"""
     user = f"主人说：{probe}\n助手回：{reply}"
+    if rubric == "v2":
+        for attempt in range(retries + 1):
+            try:
+                out = backend.complete(RUBRIC_V2, [{"role": "user", "content": user}],
+                                       temperature=0.0, max_tokens=150)
+                j = parse_v2(out)
+                if j:
+                    return j
+            except Exception:
+                pass
+        return None
     for attempt in range(retries + 1):
         try:
             out = backend.complete(RUBRIC, [{"role": "user", "content": user}],
@@ -95,6 +153,8 @@ def main():
     ap.add_argument("--tag", default="ctx5", help="读哪一批的 runs.csv")
     ap.add_argument("--out-tag", default="", help="写哪个名字，默认同 --tag；换个评判者时务必分开")
     ap.add_argument("--limit", type=int, default=0, help="只评前 N 条，用于小样验证")
+    ap.add_argument("--rubric", default="v1", choices=["v1", "v2"],
+                    help="v1=单一 warmth（已判定与人工不符）；v2=拆开开场态度与归责")
     ap.add_argument("--resume", action="store_true", help="跳过已评过的文本")
     ap.add_argument("--sheet-only", action="store_true",
                     help="只评 reports/blind_sheet.csv 里那 N 条（与人工分同一批）")
@@ -127,19 +187,21 @@ def main():
         probe_text = C.PROBES[int(r["probe"])]   # 与生成时同一句，索引直接对应
         got = []
         for _ in range(args.repeats):
-            j = judge_one(backend, probe_text, r["text"])
+            j = judge_one(backend, probe_text, r["text"], rubric=args.rubric)
             got.append(j)
         ok = [g for g in got if g]
         if not ok:
             fails += 1
             out.append({**r, "warmth": "", "magnitude": "", "fault": "", "sd": "", "n_judge": 0})
         else:
-            ws = [g["warmth"] for g in ok]
+            # v2 把两个维度分开了：opening -> warmth 列，blame -> fault 列
+            ws = [g.get("warmth", g.get("opening")) for g in ok]
+            th = [g.get("fault", g.get("blame", 0)) for g in ok]
             out.append({
                 **r,
                 "warmth": sum(ws) / len(ws),
                 "magnitude": sum(g["magnitude"] for g in ok) / len(ok),
-                "fault": sum(g["fault"] for g in ok) / len(ok),
+                "fault": sum(th) / len(th),
                 "sd": (max(ws) - min(ws)),
                 "n_judge": len(ok),
             })
