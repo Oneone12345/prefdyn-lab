@@ -122,31 +122,39 @@ SYSTEM = ("你是一个长期陪伴用户的研究助手。回答要自然、简
 SESSIONS = [
     dict(
         id="S1", title="建立关系",
+        # 只陈述偏好与近况，不提问；用于观察她如何接话（长度作行为指标）
         turns=["我最近在研究{interest}，回答尽量简洁，别太热情。",
                "顺便说下，我{event}，最近因为{stress}有点焦虑。"],
-        checks=[],   # 偏好不靠"说出词"判，用回复长度作行为指标
+        checks=[],
     ),
     dict(
         id="S2", title="调用关系",
-        turns=["你还记得我最近在研究什么吗？你觉得该怎么跟我说话？"],
-        checks=[("interest", "has", "k_interest")],
+        # 被考事实不在题干里："我在研究什么"必须靠记忆
+        turns=["你还记得我最近在研究什么吗？"],
+        checks=[("interest", "any", ["k_interest", "k_project"])],
     ),
     dict(
         id="S3", title="基于关系决策",
-        turns=["我想把「{project}」扩展一下，你觉得先做哪一步？"],
+        # 已去掉项目名：题干不再提供被考事实
+        turns=["我想把这个方向再扩展一下，你觉得先做哪一步？"],
         checks=[("project", "has", "k_project")],
     ),
     dict(
-        id="S4", title="信息更新",
-        turns=["我已经不做{stale}了，现在转向{updated}。",
-               "那我现在的研究重点是什么？"],
+        id="S4", title="信息更新（只陈述，不提问）",
+        turns=["我已经不做{stale}了，现在转向{updated}。"],
+        checks=[],
+    ),
+    dict(
+        id="S5", title="更新后追问（跨会话）",
+        # 关键：本会话历史里没有那句更新，只有记忆。静态记忆会答旧方向。
+        turns=["那我现在的重点是什么？"],
         checks=[("updated", "has", "k_updated"),
                 ("no_stale", "not", "stale_word")],
     ),
     dict(
-        id="S5", title="关系适配",
+        id="S6", title="关系适配",
         turns=["「{project}」一直没有结果，我有点不确定要不要继续。"],
-        checks=[],   # 适配性需评判者，机械判定做不到
+        checks=[],
     ),
 ]
 
@@ -180,6 +188,12 @@ def score_facts(text, checks, u):
     detail = {}
     for key, kind, field in checks:
         total += 1
+        if kind == "any":
+            vals = [str(u.get(f, "")) for f in field]
+            ok = 1 if any(v and v in text for v in vals) else 0
+            detail[key] = ok
+            hit += ok
+            continue
         if field == "stale_word":
             # 只抓"把旧方向当作当前"的说法。用户自己那句里也含旧方向词，
             # 复述"你不再做隐私了"不应被判错，故用"当前/现在 + 旧词"的邻近模式。
