@@ -25,7 +25,11 @@ jobs:
           python - <<'PY'
           import pathlib, re, sys
           stdlib = set(sys.stdlib_module_names)
-          local = {"prefdyn", "llmexp"}
+          # 自动识别本仓库的一方可导入包，避免每加一个目录就要改白名单
+          local = {p.name for p in pathlib.Path(".").iterdir()
+                   if p.is_dir() and not p.name.startswith(".")
+                   and (any(p.glob("*.py")))}
+          local |= {p.stem for p in pathlib.Path(".").glob("*.py")}
           bad = []
           for p in pathlib.Path(".").rglob("*.py"):
               if any(part in {".git", "__pycache__"} for part in p.parts):
@@ -39,7 +43,7 @@ jobs:
           if bad:
               print("unexpected import:", *bad, sep="\n  ")
               sys.exit(1)
-          print("ok: standard library only")
+          print(f"ok: standard library only (first-party: {sorted(local)})")
           PY
 
       - name: Run experiments
