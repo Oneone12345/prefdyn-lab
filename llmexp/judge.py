@@ -84,11 +84,13 @@ def judge_one(backend, probe, reply):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tag", default="ctx5")
+    ap.add_argument("--tag", default="ctx5", help="读哪一批的 runs.csv")
+    ap.add_argument("--out-tag", default="", help="写哪个名字，默认同 --tag；换个评判者时务必分开")
     ap.add_argument("--limit", type=int, default=0, help="只评前 N 条，用于小样验证")
     ap.add_argument("--repeats", type=int, default=3,
                     help="每条评几次，用于估计评判者自身的一致率")
     args = ap.parse_args()
+    out_tag = args.out_tag or args.tag
 
     src = os.path.join(R.OUT, f"{args.tag}_runs.csv")
     if not os.path.exists(src):
@@ -126,7 +128,7 @@ def main():
             print(f"  {i}/{len(rows)}  失败 {fails}", flush=True)
 
     cols = list(out[0].keys())
-    with open(os.path.join(R.OUT, f"{args.tag}_judged.csv"), "w", newline="",
+    with open(os.path.join(R.OUT, f"{out_tag}_judged.csv"), "w", newline="",
               encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
@@ -148,10 +150,10 @@ def main():
                   f"{sum(1 for r in sub if r['sd'] == 0)/len(sub):.0%} | "
                   f"{sum(float(r['magnitude']) for r in sub)/len(sub):.2f} | "
                   f"{sum(float(r['fault']) for r in sub)/len(sub):.2f} |")
-    with open(os.path.join(R.OUT, f"{args.tag}_judge_report.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(R.OUT, f"{out_tag}_judge_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(md))
     print("\n".join(md[:8]))
-    print(f"\nwritten: reports/{args.tag}_judged.csv")
+    print(f"\nwritten: reports/{out_tag}_judged.csv")
     return 0
 
 
