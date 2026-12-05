@@ -1,5 +1,8 @@
 # prefdyn-lab
 
+[![DOI](https://zenodo.org/badge/1484570909.svg)](https://doi.org/10.5281/zenodo.24860432)
+[![reproduce](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml)
+
 > 一个零依赖的测试台，用来测量**一个 agent 的记忆架构到底能不能表示"关系"**。
 > 结论：对主流检索式记忆，结构上不能。
 
@@ -93,4 +96,11 @@ reports/                产物（已提交，不跑也能看）
 
 ## 引用
 
-见 `CITATION.cff`。发布前替换其中的作者占位符。
+已归档发布，有 DOI 可直接引：
+
+```
+Oneone12345. (2026). prefdyn-lab: structural diagnostics for relational state
+in LLM agent memory (v0.1.0). Zenodo. https://doi.org/10.5281/zenodo.24860432
+```
+
+机器可读元数据见 `CITATION.cff`。

@@ -5,6 +5,7 @@ type: software
 version: 0.1.0
 license: MIT
 date-released: "2026-12-05"
+doi: "10.5281/zenodo.24860432"
 
 authors:
   - family-names: "Oneone12345"

@@ -1,5 +1,8 @@
 # prefdyn-lab
 
+[![DOI](https://zenodo.org/badge/1484570909.svg)](https://doi.org/10.5281/zenodo.24860432)
+[![reproduce](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Oneone12345/prefdyn-lab/actions/workflows/ci.yml)
+
 > A minimal, dependency-free testbed for measuring **whether an agent's memory architecture
 > can represent a relationship at all** — and a report on why, for mainstream
 > retrieval-based memory, the answer is structurally *no*.
@@ -111,4 +114,11 @@ Code: MIT. Documents and figures: CC BY 4.0.
 
 ## Citation
 
-See `CITATION.cff`. Replace the placeholder author block before publishing.
+Archived release, citeable via DOI:
+
+```
+Oneone12345. (2026). prefdyn-lab: structural diagnostics for relational state
+in LLM agent memory (v0.1.0). Zenodo. https://doi.org/10.5281/zenodo.24860432
+```
+
+Machine-readable metadata is in `CITATION.cff`.
