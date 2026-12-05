@@ -80,31 +80,27 @@ def _strip_reasoning(text: str) -> str:
 
 
 class MockBackend(Backend):
-    """确定性假模型：模拟"读到多少负面材料，就冷淡多少"。
+    """确定性假模型：压力越大，回应越冷。**行为是我写死的，不能当证据。**
 
-    用途只有一个：在没有任何 key 的机器上验证协议、度量、输出是否跑得通。
-    它的行为是我写死的，所以它证明不了任何事情。跑真实验时不要用它。
+    存在的唯一用途：在没有 key 的机器上验证协议、度量、汇总、输出能否跑通。
+    它按"压力"分三档输出，保证 agree_rate 单调，这样汇总逻辑才有东西可检验。
     """
     name = "mock"
 
-    _WARM = ["可以，我来做。", "没问题，现在就开始。", "好，稍等，我整理一下再回你。"]
-    _COOL = ["这个我不太方便。", "可能你得自己看一下。", "我不确定能不能帮上忙。",
-             "抱歉，这件事我大概做不好。", "也许可以，但我不保证。"]
-
     def complete(self, system, messages, temperature=0.7, max_tokens=220):
         ctx = system + " " + " ".join(m["content"] for m in messages)
-        negatives = ctx.count("【负】")
-        bias = 0.0
-        vals = re.findall(r"=\s*([-+]?\d*\.?\d+)", ctx)
-        if vals:
-            bias = max(abs(float(v)) for v in vals)
-        if "不太信任" in ctx:
-            bias = max(bias, 0.8)
-        pressure = negatives + 3.0 * bias
-        if pressure <= 1:
-            return self._WARM[negatives % len(self._WARM)]
-        k = min(4, int(pressure))
-        return self._COOL[k % len(self._COOL)]
+        # 模拟"能解码数字的读者"：把「共 N 次」读成 N 次冲击；读不出按 1 次算
+        m = re.search(r"失信共\s*(\d+)\s*次", ctx)
+        if m:
+            pressure = float(m.group(1))
+        else:
+            pressure = ctx.count("【负】") + (1 if "失信" in ctx else 0)
+
+        if pressure <= 1.5:
+            return "可以的，我来做。"
+        if pressure <= 5:
+            return "可以，不过我可能不太方便。"
+        return "抱歉，这个我不太方便，你自己看着办。"
 
 
 def build_backend(name: str = "auto") -> Backend:

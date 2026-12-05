@@ -103,6 +103,21 @@ Protocol v0.2 replaces it: 7 arms, 3 paraphrases per axis (12 probes), separate 
 of one score, and an equal-length neutral-memory arm (`A_mem_pad`) to separate content from
 length. **No behavioural conclusion has been established either way.**
 
+### Context dynamics (the current line of work)
+
+Every mainstream agent's memory is one action: write history into a window as tokens. So the
+question is not set-vs-vector but whether the written tokens preserve magnitude, and whether the
+model decodes it. Four measurements, all runnable on any API model with memory as plain
+transcript:
+
+```bash
+python -m llmexp.run_context --repeats 5      # needs LLM_BASE_URL / LLM_MODEL / LLM_API_KEY
+```
+
+D1 dose, layout (position and order merged — they are aliases), D4 eviction, plus equal-length
+and wording controls. Decision rules are pre-registered in `llmexp/CONTEXT_RULES.md`; nothing is
+interpreted after the fact. **Not yet run on any real model.**
+
 ## What this does **not** show
 
 Read this before citing.
