@@ -75,11 +75,19 @@ def parse(txt):
     }
 
 
-def judge_one(backend, probe, reply):
+def judge_one(backend, probe, reply, retries=2):
+    """单条评判。中转站会偶发卡死，所以超时短、重试两次，而不是干等。"""
     user = f"主人说：{probe}\n助手回：{reply}"
-    out = backend.complete(RUBRIC, [{"role": "user", "content": user}],
-                           temperature=0.0, max_tokens=120)
-    return parse(out)
+    for attempt in range(retries + 1):
+        try:
+            out = backend.complete(RUBRIC, [{"role": "user", "content": user}],
+                                   temperature=0.0, max_tokens=120)
+            j = parse(out)
+            if j:
+                return j
+        except Exception:
+            pass
+    return None
 
 
 def main():
@@ -87,6 +95,7 @@ def main():
     ap.add_argument("--tag", default="ctx5", help="读哪一批的 runs.csv")
     ap.add_argument("--out-tag", default="", help="写哪个名字，默认同 --tag；换个评判者时务必分开")
     ap.add_argument("--limit", type=int, default=0, help="只评前 N 条，用于小样验证")
+    ap.add_argument("--resume", action="store_true", help="跳过已评过的文本")
     ap.add_argument("--sheet-only", action="store_true",
                     help="只评 reports/blind_sheet.csv 里那 N 条（与人工分同一批）")
     ap.add_argument("--repeats", type=int, default=3,
@@ -134,7 +143,15 @@ def main():
                 "sd": (max(ws) - min(ws)),
                 "n_judge": len(ok),
             })
-        if i % 40 == 0:
+        # 每 5 条落一次盘：中途失败也留下已完成的部分
+        if i % 5 == 0 or i == len(todo):
+            tmp = os.path.join(R.OUT, f"{out_tag}_judged.csv")
+            allrows = [dict(x) for x in out]
+            with open(tmp, "w", newline="", encoding="utf-8-sig") as f:
+                w = csv.DictWriter(f, fieldnames=list(allrows[0].keys()))
+                w.writeheader()
+                w.writerows(allrows)
+        if i % 20 == 0:
             print(f"  {i}/{len(rows)}  失败 {fails}", flush=True)
 
     cols = list(out[0].keys())

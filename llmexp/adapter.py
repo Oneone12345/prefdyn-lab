@@ -38,7 +38,7 @@ class OpenAIBackend(Backend):
     name = "openai-compatible"
 
     def __init__(self, base_url: str | None = None, model: str | None = None,
-                 api_key: str | None = None, timeout: int = 240):
+                 api_key: str | None = None, timeout: int = None):
         cfg = _local_config()
         self.base_url = (base_url or os.environ.get("LLM_BASE_URL")
                          or cfg.get("base_url") or "https://api.openai.com/v1").rstrip("/")
@@ -47,7 +47,7 @@ class OpenAIBackend(Backend):
         self.source = ("env" if os.environ.get("LLM_API_KEY") else
                        ("local.json" if cfg else "none"))
         self.thinking_pref = os.environ.get("LLM_THINKING") or cfg.get("thinking")
-        self.timeout = timeout
+        self.timeout = int(timeout or os.environ.get("LLM_TIMEOUT") or 240)
         self.strip_think = os.environ.get("LLM_STRIP_THINK", "1") == "1"
         self.local = any(h in self.base_url for h in ("127.0.0.1", "localhost"))
         if not self.api_key and not self.local:
