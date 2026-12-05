@@ -105,3 +105,28 @@ repeats=3 → 144 次调用     repeats=6 → 288 次
 
 本地 9B（3.5 s/次）约 8 / 17 分钟；API 端点通常 1–3 分钟。
 **至少 repeats=5**，否则 §1 的 G3 无法评估。
+---
+
+## 9. DeepSeek 端点配置（2026-12-05 核对官方文档）
+
+| 项 | 正确值 | 说明 |
+|---|---|---|
+| base_url | `https://api.deepseek.com` | **不带 `/v1`**；本仓库会自行拼 `/chat/completions` |
+| model | `deepseek-v4-flash` 或 `deepseek-v4-pro` | `deepseek-chat` / `deepseek-reasoner` 已于 **2026/07/24 弃用** |
+| 思考模式 | `LLM_THINKING=0` | v4 **默认开启**思考；不关会变慢、变贵，且 `content` 可能为空 |
+
+```bash
+cd "C:/Users/28231/Desktop/AI/prefdyn-lab"
+
+LLM_BASE_URL=https://api.deepseek.com \
+LLM_MODEL=deepseek-v4-flash \
+LLM_API_KEY=sk-你的key \
+LLM_THINKING=0 \
+python -m llmexp.run_context --repeats 1
+```
+
+**先跑 repeats=1 看空回答率。** 若空回答 > 10%，几乎一定是思考模式没关掉——
+届时改 `LLM_THINKING=1` 再跑一次做对照，但那一批**成本更高且不可与关闭状态混算**。
+
+适配层只读 `message.content`；`reasoning_content` 有值而 `content` 为空时，
+一律按**空回答**计，绝不把推理过程当回答去评分。

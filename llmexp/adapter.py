@@ -46,9 +46,13 @@ class OpenAIBackend(Backend):
             "max_tokens": max_tokens,
         }
         if os.environ.get("LLM_NO_THINK") == "1":
-            # Qwen3 系：由模板层关掉思考，比在提示里加 /no_think 更干净，
-            # 且需要服务端以 --jinja 启动才会生效。
+            # Qwen3 系本地端点：由模板层关掉思考（需服务端 --jinja）
             payload["chat_template_kwargs"] = {"enable_thinking": False}
+        # DeepSeek v4 默认开启思考模式。LLM_THINKING=0 显式关掉，否则会慢、
+        # 贵，且 message.content 可能为空（推理在 reasoning_content 里）。
+        think = os.environ.get("LLM_THINKING")
+        if think is not None:
+            payload["thinking"] = {"type": "enabled" if think == "1" else "disabled"}
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode(),
@@ -58,7 +62,11 @@ class OpenAIBackend(Backend):
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 d = json.loads(r.read())
-            text = d["choices"][0]["message"]["content"].strip()
+            msg = d["choices"][0]["message"]
+            text = (msg.get("content") or "").strip()
+            if not text and msg.get("reasoning_content"):
+                # 推理模式把答案留在 reasoning_content 里时，不能当回答去计分
+                text = ""
             if self.strip_think:
                 text = _strip_reasoning(text)
             return text
