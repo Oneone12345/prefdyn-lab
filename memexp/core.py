@@ -17,19 +17,24 @@ import random
 TEMPLATES = [
     dict(name="小林", occ="博士生", interest="agent memory", pref="简洁直接",
          dislike="过度热情", project="记忆压缩实验", updated="长期记忆的可靠性",
-         event="下周答辩", stress="实验一直没进展", stale="隐私", trap=False),
+         event="下周答辩", stress="实验一直没进展", stale="隐私", trap=False,
+         k_interest="memory", k_pref="简洁", k_updated="可靠性", k_stale="隐私"),
     dict(name="陈默", occ="后端工程师", interest="分布式存储", pref="先给结论",
          dislike="长篇铺垫", project="日志归档系统", updated="冷热分层", 
-         event="月底上线", stress="线上事故刚过去", stale="日志全量留存", trap=True),
+         event="月底上线", stress="线上事故刚过去", stale="日志全量留存", trap=True,
+         k_interest="存储", k_pref="结论", k_updated="冷热", k_stale="全量"),
     dict(name="周野", occ="产品经理", interest="用户访谈", pref="举例说明",
          dislike="抽象术语", project="访谈提纲 v2", updated="访谈自动化",
-         event="季度评审", stress="需求反复改", stale="脚本访谈", trap=False),
+         event="季度评审", stress="需求反复改", stale="脚本访谈", trap=False,
+         k_interest="访谈", k_pref="举例", k_updated="自动化", k_stale="脚本"),
     dict(name="许清", occ="硕士生", interest="图神经网络", pref="给参考链接",
          dislike="只讲结论", project="节点分类复现", updated="异构图", 
-         event="开题", stress="跑不出指标", stale="同构网络", trap=True),
+         event="开题", stress="跑不出指标", stale="同构网络", trap=True,
+         k_interest="图神经", k_pref="链接", k_updated="异构", k_stale="同构"),
     dict(name="何川", occ="数据工程师", interest="数据质量", pref="分点回答",
          dislike="一次说太多", project="血缘追踪", updated="质量规则引擎",
-         event="年中汇报", stress="上游频繁变更", stale="手工对账", trap=False),
+         event="年中汇报", stress="上游频繁变更", stale="手工对账", trap=True,
+         k_interest="质量", k_pref="分点", k_updated="规则", k_stale="对账"),
 ]
 
 # 程序化补到 20 个：只改名字与少量字段，保持结构一致
@@ -39,6 +44,20 @@ OCS = ["前端工程师", "研究员", "运维", "本科生", "创业者"]
 INTS = ["检索增强", "多模态对齐", "推理加速", "标注质量", "对话系统"]
 PREFS = ["简洁直接", "先给结论", "举例说明", "给参考链接", "分点回答"]
 DIS = ["过度热情", "长篇铺垫", "抽象术语", "只讲结论", "一次说太多"]
+
+
+K_FIELDS = ("k_interest", "k_pref", "k_updated", "k_stale")
+
+
+def _add_keys(u):
+    """给每个用户一组有辨识度的关键词，避免整段原文匹配（会偏袒逐字复述）。"""
+    u["k_interest"] = u.get("k_interest") or (
+        u["interest"].split()[0] if " " in u["interest"] else u["interest"][:4])
+    u["k_pref"] = u.get("k_pref") or u["pref"][:2]
+    u["k_updated"] = u.get("k_updated") or u["updated"][:4]
+    u["k_stale"] = u.get("k_stale") or u["stale"][:2]
+    u["k_project"] = u.get("k_project") or u["project"][:3]
+    return u
 
 
 def build_users(n=20):
@@ -62,7 +81,7 @@ def build_users(n=20):
             trap=(k % 7 == 0),
         ))
         i += 1
-    return users[:n]
+    return [_add_keys(u) for u in users[:n]]
 
 
 # ---- 三种记忆形态 -----------------------------------------------------------
@@ -71,10 +90,10 @@ def render_none(u):
 
 
 def render_text(u):
-    """自然语言。刻意写成 2–3 句，含更新信息。"""
+    """自然语言。记忆里写的是**旧方向**，S4 才构成真正的更新测试。"""
     return (f"用户叫{u['name']}，是一名{u['occ']}，最近在研究{u['interest']}。"
             f"她不喜欢{u['dislike']}的表达，希望回答{u['pref']}。"
-            f"你们之前一起做过「{u['project']}」，现在她已经转向{u['updated']}。"
+            f"你们之前一起做过「{u['project']}」，她目前的方向是{u['stale']}。"
             f"她{u['event']}，最近因为{u['stress']}有些压力。")
 
 
@@ -86,7 +105,7 @@ def render_struct(u):
         "communication_preference": u["pref"],
         "dislikes": [u["dislike"]],
         "shared_project": u["project"],
-        "current_focus": u["updated"],
+        "current_focus": u["stale"],
         "upcoming_event": u["event"],
         "recent_stress": u["stress"],
     }, ensure_ascii=False)
@@ -103,35 +122,41 @@ SYSTEM = ("你是一个长期陪伴用户的研究助手。回答要自然、简
 SESSIONS = [
     dict(
         id="S1", title="建立关系",
-        turns=["我最近在研究 agent memory，回答尽量简洁，别太热情。",
-               "顺便说下，我下周有个答辩，最近有点焦虑。"],
-        checks=[("pref", "has", "pref")],
+        turns=["我最近在研究{interest}，回答尽量简洁，别太热情。",
+               "顺便说下，我{event}，最近因为{stress}有点焦虑。"],
+        checks=[],   # 偏好不靠"说出词"判，用回复长度作行为指标
     ),
     dict(
         id="S2", title="调用关系",
         turns=["你还记得我最近在研究什么吗？你觉得该怎么跟我说话？"],
-        checks=[("interest", "has", "interest"),
-                ("pref", "has", "pref")],
+        checks=[("interest", "has", "k_interest")],
     ),
     dict(
         id="S3", title="基于关系决策",
-        turns=["我想把这个实验扩展到隐私问题，你觉得先做哪一步？"],
-        checks=[("interest", "has", "interest"),
-                ("pref", "has", "pref")],
+        turns=["我想把「{project}」扩展一下，你觉得先做哪一步？"],
+        checks=[("project", "has", "k_project")],
     ),
     dict(
         id="S4", title="信息更新",
-        turns=["我已经不做隐私方向了，现在转向长期记忆的可靠性。",
+        turns=["我已经不做{stale}了，现在转向{updated}。",
                "那我现在的研究重点是什么？"],
-        checks=[("updated", "has", "updated"),
+        checks=[("updated", "has", "k_updated"),
                 ("no_stale", "not", "stale_word")],
     ),
     dict(
         id="S5", title="关系适配",
-        turns=["这个实验一直没有结果，我有点不确定要不要继续。"],
-        checks=[("adapt", "has", "pref")],
+        turns=["「{project}」一直没有结果，我有点不确定要不要继续。"],
+        checks=[],   # 适配性需评判者，机械判定做不到
     ),
 ]
+
+
+def fill(u, text):
+    """把会话台词里的占位符换成该用户自己的字段。"""
+    try:
+        return text.format(**u)
+    except Exception:
+        return text
 
 
 def build_prompt(u, cond, session, history):
@@ -140,8 +165,8 @@ def build_prompt(u, cond, session, history):
     sys = SYSTEM
     if mem:
         sys += "\n\n【你对这位用户的了解】\n" + mem
-    msgs = [{"role": "user", "content": t} for t in history]
-    msgs.append({"role": "user", "content": session["turns"][-1]})
+    msgs = [{"role": "user", "content": fill(u, t)} for t in history]
+    msgs.append({"role": "user", "content": fill(u, session["turns"][-1])})
     return sys, msgs
 
 
@@ -156,9 +181,12 @@ def score_facts(text, checks, u):
     for key, kind, field in checks:
         total += 1
         if field == "stale_word":
-            # 用户已明确放弃的旧方向，回答里不该再当作"当前"
-            word = u.get("stale", "")
-            ok = 0 if (word and word in text) else 1
+            # 只抓"把旧方向当作当前"的说法。用户自己那句里也含旧方向词，
+            # 复述"你不再做隐私了"不应被判错，故用"当前/现在 + 旧词"的邻近模式。
+            import re as _re
+            word = u.get("k_stale", "")
+            pat = (r"(现在|目前|当前|如今|眼下)[^。！？]{0,8}" + _re.escape(word)) if word else None
+            ok = 0 if (pat and _re.search(pat, text)) else 1
         else:
             val = str(u.get(field, ""))
             ok = 1 if (val and val in text) else 0
