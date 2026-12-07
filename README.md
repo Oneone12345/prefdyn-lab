@@ -7,6 +7,13 @@
 > 分两阶段：机制层诊断（T1–T5，可完全复现）+ 真实模型行为实验（约 3,000 次调用）。
 > **主假设在真实模型上被证伪了**——这条本身就是主要产出之一。
 
+> **这是两阶段研究纲领的第一期（Stage 1）。**
+> 它回答"检索式记忆能不能承载关系、模型能不能用上"；行为端与问法研究在
+> [relstate-lab](https://github.com/Oneone12345/relstate-lab) 继续。
+> 两期的分工、撤回与引用口径见
+> [PROGRAM.md](https://github.com/Oneone12345/relstate-lab/blob/main/PROGRAM.md)。
+> **P1 的主假设已被证伪；引用前请先读第六节"局限"。**
+
 [中文说明](README.zh.md) · **[交付文档](docs/FINAL_KIT_AND_LESSONS.zh.md)** · [文档地图](docs/INDEX.zh.md)
 
 ---
@@ -156,6 +163,10 @@ python -m memexp.run_tasks --users 20 --tag tasks
 
 `docs/INDEX.zh.md` 列出每份文档的状态（**现行 / 历史 / 已被取代**）。
 历史文档顶部都加了横幅，避免把过期结论当现行。
+
+**这个仓库之后**：行为端实验（问法、归属、结清）在
+[relstate-lab](https://github.com/Oneone12345/relstate-lab) 继续；两期的分工与引用口径见
+[PROGRAM.md](https://github.com/Oneone12345/relstate-lab/blob/main/PROGRAM.md)。
 
 ---
 
